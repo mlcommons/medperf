@@ -43,6 +43,7 @@ class Groups:
     auth = "Authentication"
     storage = "Storage management"
     training = "Manage training experiments"
+    evaluation_experiment = "Manage evaluation experiments on public datasets"
     aggregator = "Manage aggregators"
     ca = "Manage CAs"
     certificate = "Manage certificates"
@@ -233,6 +234,11 @@ class Dataset:
     description = "A description of the dataset"
     location = "Location or institution the data belongs to"
     submit_as_prepared = "Use this flag if the dataset is already prepared"
+    public_url = (
+        "Identifier to download the public dataset tarball file. The tarball must "
+        f"contain a {config.demo_dset_paths_file} file specifying the data_path "
+        "and labels_path inside it"
+    )
     # prepare
     prepare_approval = (
         "Skip report submission approval step (in this case, it is assumed to be "
@@ -515,6 +521,25 @@ class Storage:
     target_path = "Target path"
 
 
+class EvaluationExperiment:
+    uid = "UID of the evaluation experiment"
+    id = "Evaluation experiment ID"
+    # submit
+    name = "Name of the evaluation experiment"
+    description = "Description of the evaluation experiment"
+    # run
+    data_uid = "UID of the public dataset to run the evaluation on"
+    model_uid = "UID of the model to evaluate"
+    evaluator_container = "UID of the metrics container"
+    # ls
+    ls_unregistered = _ls_unregistered("evaluation experiments")
+    ls_mine = _ls_mine("evaluation experiments")
+    results_mine = _ls_mine("evaluation experiments results")
+    # view
+    view_unregistered = _view_unregistered("evaluation experiments", "experiment")
+    view_mine = _view_mine("evaluation experiments", "experiment")
+
+
 class Training:
     uid = "UID of the training experiment"
     id = "Training experiment ID"
@@ -611,6 +636,7 @@ class WebUIPlaceholders:
     dataset_location = "Example Location"
     dataset_data_path = "/home/user/data_folder/"
     dataset_labels_path = "/home/user/labels_folder/"
+    dataset_public_url = "https://www.example.com/public_dataset_example.tar.gz"
     dataset_export_output_path = "/home/user/output_folder/"
     dataset_import_input_path = "/home/user/1.gz"
     dataset_import_raw_path = "/home/user/new_raw_data_folder_for_DEVELOPMENT_datasets/"
@@ -641,6 +667,9 @@ class WebUIPlaceholders:
     asset_name = "Example Asset"
     asset_url = "https://www.example.com/asset_example.tar"
     asset_path = "/home/user/asset_example/"
+    # evaluations
+    evaluation_name = "Example Evaluation"
+    evaluation_description = "Example Description"
     # training experiments
     training_name = "Training experiment name"
     training_description = "Short description"

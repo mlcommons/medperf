@@ -17,6 +17,7 @@ import medperf.commands.profile as profile
 import medperf.commands.association.association as association
 import medperf.commands.compatibility_test.compatibility_test as compatibility_test
 import medperf.commands.training.training as training
+import medperf.commands.evaluation_experiment.evaluation_experiment as evaluation_experiment
 import medperf.commands.aggregator.aggregator as aggregator
 import medperf.commands.ca.ca as ca
 import medperf.commands.certificate.certificate as certificate
@@ -41,6 +42,11 @@ app.add_typer(compatibility_test.app, name="test", help=help_texts.Groups.test)
 app.add_typer(auth.app, name="auth", help=help_texts.Groups.auth)
 app.add_typer(storage.app, name="storage", help=help_texts.Groups.storage)
 app.add_typer(training.app, name="training", help=help_texts.Groups.training)
+app.add_typer(
+    evaluation_experiment.app,
+    name="evaluation_experiment",
+    help=help_texts.Groups.evaluation_experiment,
+)
 app.add_typer(aggregator.app, name="aggregator", help=help_texts.Groups.aggregator)
 app.add_typer(ca.app, name="ca", help=help_texts.Groups.ca)
 app.add_typer(certificate.app, name="certificate", help=help_texts.Groups.certificate)

@@ -270,6 +270,32 @@ class REST(Comms):
         error_msg = "Could not retrieve training experiment"
         return self.__get(url, error_msg)
 
+    def get_evaluation_experiment(self, experiment_id: int) -> dict:
+        """Retrieves an evaluation experiment
+
+        Args:
+            experiment_id (int): Evaluation experiment UID
+
+        Returns:
+            dict: Evaluation experiment metadata
+        """
+        url = f"{self.server_url}/evaluation_experiments/{experiment_id}/"
+        error_msg = "Could not retrieve evaluation experiment"
+        return self.__get(url, error_msg)
+
+    def get_experiment_result(self, result_id: int) -> dict:
+        """Retrieves an evaluation experiment result
+
+        Args:
+            result_id (int): Experiment result UID
+
+        Returns:
+            dict: Experiment result metadata
+        """
+        url = f"{self.server_url}/evaluation_experiments/results/{result_id}/"
+        error_msg = "Could not retrieve experiment result"
+        return self.__get(url, error_msg)
+
     def get_aggregator(self, aggregator_id: int) -> dict:
         """Retrieves the aggregator specification file from the server
 
@@ -449,6 +475,26 @@ class REST(Comms):
         error_msg = "Could not retrieve training experiments"
         return self.__get_list(url, filters=filters, error_msg=error_msg)
 
+    def get_evaluation_experiments(self, filters=dict()) -> List[dict]:
+        """Retrieves all evaluation experiments
+
+        Returns:
+            List[dict]: List of evaluation experiments
+        """
+        url = f"{self.server_url}/evaluation_experiments/"
+        error_msg = "Could not retrieve evaluation experiments"
+        return self.__get_list(url, filters=filters, error_msg=error_msg)
+
+    def get_experiment_results(self, filters=dict()) -> List[dict]:
+        """Retrieves all evaluation experiments results
+
+        Returns:
+            List[dict]: List of experiment results
+        """
+        url = f"{self.server_url}/evaluation_experiments/results/"
+        error_msg = "Could not retrieve experiment results"
+        return self.__get_list(url, filters=filters, error_msg=error_msg)
+
     def get_aggregators(self, filters=dict()) -> List[dict]:
         """Retrieves all aggregators
 
@@ -583,6 +629,26 @@ class REST(Comms):
         """
         url = f"{self.server_url}/me/training/"
         error_msg = "Could not retrieve user training experiments"
+        return self.__get_list(url, filters=filters, error_msg=error_msg)
+
+    def get_user_evaluation_experiments(self, filters=dict()) -> List[dict]:
+        """Retrieves all evaluation experiments owned by the user
+
+        Returns:
+            List[dict]: List of evaluation experiments
+        """
+        url = f"{self.server_url}/me/evaluation_experiments/"
+        error_msg = "Could not retrieve user evaluation experiments"
+        return self.__get_list(url, filters=filters, error_msg=error_msg)
+
+    def get_user_experiment_results(self, filters=dict()) -> List[dict]:
+        """Retrieves all evaluation experiments results of the user
+
+        Returns:
+            List[dict]: List of experiment results
+        """
+        url = f"{self.server_url}/me/experiment_results/"
+        error_msg = "Could not retrieve user experiment results"
         return self.__get_list(url, filters=filters, error_msg=error_msg)
 
     def get_user_aggregators(self, filters=dict()) -> dict:
@@ -758,6 +824,43 @@ class REST(Comms):
         url = f"{self.server_url}/training/"
         error_msg = "could not upload training experiment"
         return self.__post(url, json=training_exp_dict, error_msg=error_msg)
+
+    def upload_evaluation_experiment(self, experiment_dict: dict) -> dict:
+        """Uploads a new evaluation experiment to the server.
+
+        Args:
+            experiment_dict (dict): evaluation experiment to be uploaded
+
+        Returns:
+            dict: newly created evaluation experiment
+        """
+        url = f"{self.server_url}/evaluation_experiments/"
+        error_msg = "could not upload evaluation experiment"
+        return self.__post(url, json=experiment_dict, error_msg=error_msg)
+
+    def upload_experiment_result(self, result_dict: dict) -> dict:
+        """Uploads a new evaluation experiment result to the server.
+
+        Args:
+            result_dict (dict): experiment result to be uploaded
+
+        Returns:
+            dict: newly created experiment result
+        """
+        url = f"{self.server_url}/evaluation_experiments/results/"
+        error_msg = "could not upload experiment result"
+        return self.__post(url, json=result_dict, error_msg=error_msg)
+
+    def update_experiment_result(self, result_id: int, data: dict):
+        """Updates an evaluation experiment result
+
+        Args:
+            result_id (int): Experiment result ID
+            data (dict): Experiment result data. Can be a partial update
+        """
+        url = f"{self.server_url}/evaluation_experiments/results/{result_id}/"
+        error_msg = "Could not update experiment result"
+        return self.__put(url, json=data, error_msg=error_msg)
 
     def upload_aggregator(self, aggregator_dict: dict) -> int:
         """Uploads a new aggregator to the server.
@@ -1027,6 +1130,21 @@ class REST(Comms):
         error_msg = "Could not get benchmark executions"
         return self.__get_list(url, filters=filters, error_msg=error_msg)
 
+    def get_evaluation_experiment_results(
+        self, experiment_id: int, filters=dict()
+    ) -> List[dict]:
+        """Retrieves all results of a given evaluation experiment
+
+        Args:
+            experiment_id (int): evaluation experiment ID to retrieve results from
+
+        Returns:
+            List[dict]: List of experiment results
+        """
+        url = f"{self.server_url}/evaluation_experiments/{experiment_id}/results/"
+        error_msg = "Could not get evaluation experiment results"
+        return self.__get_list(url, filters=filters, error_msg=error_msg)
+
     def get_mlcube_datasets(self, mlcube_id: int, filters=dict()) -> dict:
         """Retrieves all datasets that have the specified mlcube as the prep mlcube
 
@@ -1245,4 +1363,17 @@ class REST(Comms):
         else:
             url = f"{self.server_url}/training/"
         error_msg = "Could not retrieve training experiments count"
+        return self.__get_count(url, filters=filters, error_msg=error_msg)
+
+    def get_evaluation_experiments_count(self, filters=dict(), is_owner=False) -> int:
+        """Retrieves the count of evaluation experiments in the platform.
+
+        Returns:
+            int: count of all evaluation experiments.
+        """
+        if is_owner:
+            url = f"{self.server_url}/me/evaluation_experiments/"
+        else:
+            url = f"{self.server_url}/evaluation_experiments/"
+        error_msg = "Could not retrieve evaluation experiments count"
         return self.__get_count(url, filters=filters, error_msg=error_msg)
