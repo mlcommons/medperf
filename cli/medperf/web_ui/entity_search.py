@@ -16,6 +16,7 @@ ENTITY_TYPES = {
     "aggregator": Aggregator,
     "training": TrainingExp,
     "dataset": Dataset,
+    "public-dataset": Dataset,
 }
 
 DETAIL_URL_PREFIXES = {
@@ -25,6 +26,12 @@ DETAIL_URL_PREFIXES = {
     "aggregator": "/aggregators",
     "training": "/training",
     "dataset": "/datasets",
+    "public-dataset": "/datasets",
+}
+
+# Filters always applied when searching an entity type
+ENTITY_TYPE_FILTERS = {
+    "public-dataset": {"is_public": True},
 }
 
 CONTAINER_TYPE_FILTERS = {
@@ -152,6 +159,8 @@ def search_entities(  # noqa
             entity = entity_cls.get(selected_id)
             if allowed_ids is not None and entity.id not in allowed_ids:
                 return {"results": []}
+            if entity_type == "public-dataset" and not entity.is_public:
+                return {"results": []}
             if entity_type == "container" and container_type:
                 filtered = _filter_container_type([entity], container_type)
                 if not filtered:
@@ -161,6 +170,7 @@ def search_entities(  # noqa
             return {"results": []}
 
     filters = {"ordering": "name"}
+    filters.update(ENTITY_TYPE_FILTERS.get(entity_type, {}))
     if query:
         filters["search"] = query
     if mine_only:

@@ -8,6 +8,7 @@
 {% set nav_training = path.startswith("/training/") %}
 {% set nav_aggregators = path.startswith("/aggregators/") %}
 {% set nav_models = path.startswith("/models/") %}
+{% set nav_evaluations = path.startswith("/evaluations/") %}
 {% set evaluation_mode = request.app.state.EVALUATION_MODE %}
 {% set training_mode = request.app.state.TRAINING_MODE %}
 
@@ -25,6 +26,7 @@
                     {% else %}
                     <a href="/benchmarks/ui" class="nav-main-link {% if nav_benchmarks %}is-active{% endif %}">Benchmarks</a>
                     <a href="/models/ui" class="nav-main-link {% if nav_models %}is-active{% endif %}">Models</a>
+                    <a href="/evaluations/ui" class="nav-main-link {% if nav_evaluations %}is-active{% endif %}">Evaluations</a>
                     {% endif %}
                     <a href="/containers/ui" class="nav-main-link {% if nav_containers %}is-active{% endif %}">Containers</a>
                     <a href="/datasets/ui" class="nav-main-link {% if nav_datasets %}is-active{% endif %}">Datasets</a>
@@ -125,6 +127,7 @@
             {% else %}
             <a href="/benchmarks/ui" class="nav-mobile-link block py-2">Benchmarks</a>
             <a href="/models/ui" class="nav-mobile-link block py-2">Models</a>
+            <a href="/evaluations/ui" class="nav-mobile-link block py-2">Evaluations</a>
             <a href="/containers/ui" class="nav-mobile-link block py-2">Containers</a>
             <a href="/datasets/ui" class="nav-mobile-link block py-2">Datasets</a>
             {% endif %}

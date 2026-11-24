@@ -23,6 +23,7 @@ from medperf.web_ui.assets.routes import router as assets_router
 from medperf.web_ui.schemas import WebUITask
 from medperf.web_ui.history import WebUIHistoryStore
 from medperf.web_ui.training.routes import router as training_router
+from medperf.web_ui.evaluations.routes import router as evaluations_router
 from medperf.web_ui.aggregators.routes import router as aggregators_router
 from medperf.web_ui.yaml_fetch.routes import router as yaml_fetch_router
 from medperf.web_ui.api.routes import router as api_router
@@ -34,7 +35,7 @@ from medperf.web_ui.support import router as support_router
 from medperf.web_ui.auth import wrap_openapi, NotAuthenticatedException, security_token
 import medperf.help_texts as help_texts
 
-JS_VERSION = "1.0.2"
+JS_VERSION = "1.0.3"
 
 UI_MODE_COOKIE = "medperf-mode"
 UI_MODE_TRAINING = "training"
@@ -63,6 +64,7 @@ web_app.include_router(containers_router, prefix="/containers")
 web_app.include_router(models_router, prefix="/models")
 web_app.include_router(assets_router, prefix="/assets")
 web_app.include_router(training_router, prefix="/training")
+web_app.include_router(evaluations_router, prefix="/evaluations")
 web_app.include_router(aggregators_router, prefix="/aggregators")
 web_app.include_router(yaml_fetch_router)
 web_app.include_router(api_router, prefix="/api")
