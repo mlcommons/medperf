@@ -21,7 +21,12 @@ class Dataset(models.Model):
         "mlcube.MlCube",
         on_delete=models.PROTECT,
         related_name="benchmark_preprocessor_mlcube",
+        null=True,
+        blank=True,
     )
+    is_public = models.BooleanField(default=False)
+    tarball_url = models.CharField(max_length=256, blank=True)
+    tarball_hash = models.CharField(max_length=100, blank=True)
     is_valid = models.BooleanField(default=True)
     submitted_as_prepared = models.BooleanField()
     state = models.CharField(
