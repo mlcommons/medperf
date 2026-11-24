@@ -39,6 +39,11 @@ urlpatterns = [
         path("users/", include("user.urls", namespace=API_VERSION), name="users"),
         path("me/", include("utils.urls", namespace=API_VERSION), name="me"),
         path("training/", include("training.urls", namespace=API_VERSION), name="training"),
+        path(
+            "evaluation_experiments/",
+            include("evaluation_experiment.urls", namespace=API_VERSION),
+            name="evaluation_experiment",
+        ),
         path("aggregators/", include("aggregator.urls", namespace=API_VERSION), name="aggregator"),
         path("cas/", include("ca.urls", namespace=API_VERSION), name="ca"),
         path('certificates/', include('certificate.urls', namespace=API_VERSION), name="certificate"),
