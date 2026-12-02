@@ -6,11 +6,7 @@ from medperf.entities.benchmark import Benchmark
 from medperf.entities.cube import Cube
 from medperf.entities.model import Model
 from medperf.entities.training_exp import TrainingExp
-from medperf.web_ui.utils import (
-    MIN_SEARCH_LENGTH,
-    get_container_type,
-    normalize_search_query,
-)
+from medperf.web_ui.utils import get_container_type, normalize_search_query
 
 ENTITY_TYPES = {
     "benchmark": Benchmark,
@@ -20,6 +16,14 @@ ENTITY_TYPES = {
     "training": TrainingExp,
 }
 
+DETAIL_URL_PREFIXES = {
+    "benchmark": "/benchmarks",
+    "model": "/models",
+    "container": "/containers",
+    "aggregator": "/aggregators",
+    "training": "/training",
+}
+
 CONTAINER_TYPE_FILTERS = {
     "data-prep-container",
     "metrics-container",
@@ -27,8 +31,54 @@ CONTAINER_TYPE_FILTERS = {
     "non-data-prep-container",
 }
 
+CONTAINER_TYPE_LABELS = {
+    "data-prep-container": "Data preparation",
+    "reference-container": "Reference model",
+    "metrics-container": "Metrics",
+    "unknown-container": "Unknown",
+}
 
-def _entity_option(entity, entity_type: str = "") -> dict:
+# When results are filtered after being fetched (container type, allowed IDs),
+# stop scanning after this many server pages and let the client ask for more.
+MAX_SCANNED_PAGES = 5
+
+
+def _status_text(value) -> str:
+    value = getattr(value, "value", value)
+    return str(value).replace("_", " ").capitalize() if value else ""
+
+
+def _entity_details(entity, entity_type: str, my_user_id: Optional[int]) -> list:
+    """Short facts about an entity, shown in the picker's info panel."""
+    details = []
+
+    def add(label, value):
+        if value not in (None, ""):
+            details.append({"label": label, "value": str(value)})
+
+    if entity_type == "container":
+        add("Type", CONTAINER_TYPE_LABELS.get(get_container_type(entity)))
+    elif entity_type == "model":
+        add("Type", (entity.type or "").capitalize())
+    elif entity_type == "aggregator":
+        address = getattr(entity, "address", None)
+        port = getattr(entity, "port", None)
+        if address is not None and port is not None:
+            add("Address", f"{address}:{port}")
+
+    add("Description", getattr(entity, "description", None))
+    add("State", _status_text(getattr(entity, "state", None)))
+    add("Approval", _status_text(getattr(entity, "approval_status", None)))
+
+    owner = entity.owner
+    if owner is not None:
+        add("Owner", "You" if owner == my_user_id else f"User {owner}")
+    if entity.created_at:
+        add("Created", entity.created_at.strftime("%Y-%m-%d"))
+    return details
+
+
+def _entity_option(entity, entity_type: str, my_user_id: Optional[int] = None) -> dict:
     name = entity.name or ""
     label = f"{name} (ID: {entity.id})"
     if entity_type == "aggregator":
@@ -36,7 +86,13 @@ def _entity_option(entity, entity_type: str = "") -> dict:
         port = getattr(entity, "port", None)
         if address is not None and port is not None:
             label = f"{name} (ID: {entity.id}) ({address}:{port})"
-    return {"id": entity.id, "name": name, "label": label}
+    return {
+        "id": entity.id,
+        "name": name,
+        "label": label,
+        "details": _entity_details(entity, entity_type, my_user_id),
+        "url": f"{DETAIL_URL_PREFIXES[entity_type]}/ui/display/{entity.id}",
+    }
 
 
 def _filter_container_type(containers: list, container_type: Optional[str]) -> list:
@@ -68,15 +124,24 @@ def search_entities(  # noqa
     mine_only: bool = False,
     container_type: Optional[str] = None,
     limit: int = 20,
+    offset: int = 0,
     selected_id: Optional[int] = None,
     allowed_ids: Optional[List[int]] = None,
 ) -> dict:
+    """Return one page of entities for a searchable select.
+
+    An empty query lists all the (allowed) entities, ordered by name. The
+    response tells the client whether more results exist and the offset to
+    request them from, so the list can grow as the user scrolls.
+    """
     if entity_type not in ENTITY_TYPES:
         return {"results": [], "error": f"Unknown entity type: {entity_type}"}
 
     entity_cls = ENTITY_TYPES[entity_type]
     query = normalize_search_query(q)
     limit = max(1, min(limit, 50))
+    offset = max(0, offset)
+    my_user_id = get_medperf_user_data()["id"]
 
     if selected_id is not None:
         try:
@@ -87,26 +152,47 @@ def search_entities(  # noqa
                 filtered = _filter_container_type([entity], container_type)
                 if not filtered:
                     return {"results": []}
-            return {"results": [_entity_option(entity, entity_type)]}
+            return {"results": [_entity_option(entity, entity_type, my_user_id)]}
         except Exception:
             return {"results": []}
 
-    if len(query) < MIN_SEARCH_LENGTH:
-        return {
-            "results": [],
-            "hint": f"Type at least {MIN_SEARCH_LENGTH} characters to search",
-        }
-
-    filters = {"search": query, "limit": limit, "offset": 0, "ordering": "name"}
-    my_user_id = get_medperf_user_data()["id"]
+    filters = {"ordering": "name"}
+    if query:
+        filters["search"] = query
     if mine_only:
         filters["owner"] = my_user_id
 
-    items = entity_cls.all(filters=filters)
-    items = _apply_allowed_ids(items, allowed_ids)
+    # Some filters are applied here, not by the server: keep fetching pages
+    # until a full page of matches is found, the server runs out of entities,
+    # or enough pages were scanned for this request.
+    def matches(item):
+        if not _apply_allowed_ids([item], allowed_ids):
+            return False
+        if entity_type == "container":
+            return bool(_filter_container_type([item], container_type))
+        return True
 
-    if entity_type == "container":
-        items = _filter_container_type(items, container_type)
-        items = items[:limit]
+    results = []
+    has_more = True
+    for _ in range(MAX_SCANNED_PAGES):
+        page = entity_cls.all(filters={**filters, "limit": limit, "offset": offset})
+        has_more = len(page) == limit
+        for index, item in enumerate(page):
+            if not matches(item):
+                continue
+            results.append(item)
+            if len(results) == limit:
+                # Resume right after the last kept entity next time
+                has_more = has_more or index < len(page) - 1
+                page = page[: index + 1]
+                break
+        offset += len(page)
 
-    return {"results": [_entity_option(item, entity_type) for item in items]}
+        if len(results) == limit or not has_more:
+            break
+
+    return {
+        "results": [_entity_option(item, entity_type, my_user_id) for item in results],
+        "has_more": has_more,
+        "next_offset": offset,
+    }
