@@ -431,9 +431,22 @@ button:disabled,
    Searchable selects (searchable_select.js)
    ========================================================================== */
 
-.searchable-select-results .searchable-select-option[aria-selected="true"],
-.searchable-select-results .searchable-select-option.bg-brand-subtle {
+.searchable-select-option:hover,
+.searchable-select-option.is-active {
     background-color: var(--theme-brand-subtle);
+}
+
+.searchable-select-option[aria-selected="true"] {
+    font-weight: 600;
+}
+
+.searchable-select-option:not([aria-selected="true"]) .searchable-select-check {
+    visibility: hidden;
+}
+
+.searchable-select-trigger:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
 }
 
 /* ==========================================================================

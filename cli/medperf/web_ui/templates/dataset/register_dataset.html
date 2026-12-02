@@ -19,7 +19,7 @@
             {% set entity_type = "benchmark" %}
             {% set input_name = "benchmark" %}
             {% set input_id = "benchmark" %}
-            {% set placeholder = "Search benchmarks…" %}
+            {% set placeholder = "Select a benchmark" %}
             {% set mine_only = false %}
             {% set required = true %}
             {% set selected_value = form_data.get('benchmark', '') if dataset_register_running else '' %}
@@ -34,7 +34,7 @@
                 {% set container_type = "data-prep-container" %}
                 {% set input_name = "prep_cube_uid" %}
                 {% set input_id = "data-preparation-container" %}
-                {% set placeholder = "Search data preparation containers…" %}
+                {% set placeholder = "Select a data preparation container" %}
                 {% set mine_only = false %}
                 {% set required = true %}
                 {% set extra_class = "flex-1 min-w-0" %}
