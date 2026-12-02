@@ -127,6 +127,10 @@ class SingularityRunner(Runner):
         check_allowed_run_args(run_args)
         if config.launcher == "slurm":
             self._check_slurm_compatible(task, ports, disable_network)
+            if config.slurm_api_relay:
+                # The container reaches the API relay's proxy on the compute
+                # node's loopback, so it shares the node's network.
+                disable_network = False
 
         run_args["task"] = task
 
@@ -301,11 +305,12 @@ class SingularityRunner(Runner):
                 f"Task '{task}' publishes network ports, which is not supported with "
                 "the slurm launcher. Run it with '--launcher local'."
             )
-        if not disable_network:
+        if not disable_network and not config.slurm_api_relay:
             config.ui.print_warning(
                 f"Task '{task}' needs network access. Compute nodes on some clusters "
                 "have no outbound network. If it fails, run it with "
-                "'--launcher local'."
+                "'--launcher local', or relay its HTTPS connections with "
+                "--slurm-api-relay."
             )
 
     def _invoke_run(self, image, run_args, timeout, output_logs):

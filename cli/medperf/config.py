@@ -309,6 +309,7 @@ slurm_node_arch = None  # compute nodes' CPU architecture; defaults to this node
 slurm_poll_interval = 30  # seconds between job status checks
 slurm_accounting_grace = 300  # seconds to tolerate a job missing from squeue/sacct
 slurm_command_timeout = 60  # seconds before a squeue/sacct/sbatch call is abandoned
+slurm_api_relay = False  # relay the containers' HTTPS connections through MedPerf
 slurm_jobs_dirname = "slurm_jobs"
 
 # Other
@@ -359,6 +360,7 @@ inline_parameters = [
     "slurm_node_arch",
     "slurm_poll_interval",
     "slurm_accounting_grace",
+    "slurm_api_relay",
 ]
 configurable_parameters = [
     "loglevel",
@@ -384,6 +386,7 @@ configurable_parameters = [
     "slurm_node_arch",
     "slurm_poll_interval",
     "slurm_accounting_grace",
+    "slurm_api_relay",
     "server",
     "certificate",
     "auth_class",

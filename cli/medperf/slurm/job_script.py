@@ -7,6 +7,8 @@ from medperf.exceptions import InvalidArgumentError
 
 # Exit codes for failures before the container runs, in a range rarely used by
 # applications so they can be told apart.
+EXIT_HOST_ENV_NOT_SET = 95
+EXIT_RELAY_NOT_STARTED = 96
 EXIT_PATH_NOT_VISIBLE = 97
 EXIT_RUNTIME_NOT_FOUND = 98
 EXIT_ARCH_MISMATCH = 99
@@ -15,6 +17,10 @@ EXIT_CODE_FILENAME = "exit_code"
 SCRIPT_FILENAME = "job.sh"
 LOG_FILENAME = "job.log"
 LOG_PREFIX = "MEDPERF-SLURM:"
+RELAY_DIRNAME = "relay"
+RELAY_PROXY_FILENAME = "api_relay_proxy.py"
+# Hosts that the container reaches directly, not through the API relay.
+RELAY_NO_PROXY = "localhost,127.0.0.1,::1"
 
 # Formats accepted by sbatch --time: "minutes", "minutes:seconds",
 # "hours:minutes:seconds", "days-hours", "days-hours:minutes",
@@ -24,6 +30,7 @@ _MEM_RE = re.compile(r"^\d+[KMGT]?$", re.IGNORECASE)
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.,\-]+$")
 _GRES_RE = re.compile(r"^[A-Za-z0-9_.,:\-]+$")
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_HOST_ENV_REFERENCE_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 _ARCH_RE = re.compile(r"^[A-Za-z0-9_]+$")
 # Slurm expands %j, %x... in --output, and #SBATCH lines are split on whitespace.
 _JOB_DIR_RE = re.compile(r"^/[^\s%]+$")
@@ -144,6 +151,14 @@ def resource_directives(
     return [f"#SBATCH {d}" for d in directives]
 
 
+def host_env_reference(value) -> Optional[str]:
+    # A container environment value written as "${NAME}" is taken from the
+    # environment MedPerf runs in, e.g. to give the container an API key without
+    # writing it anywhere. Returns NAME, or None for a literal value.
+    match = _HOST_ENV_REFERENCE_RE.match(str(value))
+    return match.group(1) if match else None
+
+
 def job_name_for_task(task: str) -> str:
     safe_task = re.sub(r"[^A-Za-z0-9_.\-]", "_", task or "task")
     return f"medperf-{safe_task}"
@@ -189,6 +204,66 @@ def _arch_check_lines(image_arch: str) -> List[str]:
     ]
 
 
+def _env_lines(env: Dict[str, str]) -> List[str]:
+    q = shlex.quote
+    references = sorted({host_env_reference(v) for v in env.values()} - {None})
+    lines = ["", "# Environment passed into the container."]
+    if references:
+        lines += [
+            "# ${NAME} values come from the environment MedPerf runs in, which sbatch",
+            "# passes to the job.",
+            f"for name in {' '.join(references)}; do",
+            '    if [ -z "${!name+x}" ]; then',
+            f'        echo "{LOG_PREFIX} $name is not set in the job\'s environment" >&2',
+            f"        medperf_finish {EXIT_HOST_ENV_NOT_SET}",
+            "    fi",
+            "done",
+        ]
+    for key, value in sorted(env.items()):
+        name = host_env_reference(value)
+        if name is None:
+            lines.append(f"export {key}={q(value)}")
+        else:
+            lines.append(f'export {key}="${{{name}}}"')
+    return lines
+
+
+def _api_relay_lines(job_dir: str) -> List[str]:
+    q = shlex.quote
+    relay_dir = f"{job_dir}/{RELAY_DIRNAME}"
+    address_file = f"{relay_dir}/proxy_address"
+    return [
+        "",
+        "# API relay: the container's HTTPS connections go through a proxy on this",
+        "# node, which hands them to MedPerf on the login node through the jobs",
+        "# directory (see api_relay_proxy.py).",
+        "if ! command -v python3 > /dev/null 2>&1; then",
+        f'    echo "{LOG_PREFIX} python3, needed by the API relay, not found on '
+        'compute node" >&2',
+        f"    medperf_finish {EXIT_RELAY_NOT_STARTED}",
+        "fi",
+        f"mkdir -p {q(relay_dir)}",
+        f"python3 {q(f'{job_dir}/{RELAY_PROXY_FILENAME}')} {q(relay_dir)} &",
+        "relay_pid=$!",
+        "trap 'kill \"$relay_pid\" 2> /dev/null' EXIT",
+        "for _ in $(seq 300); do",
+        f"    [ -s {q(address_file)} ] && break",
+        '    kill -0 "$relay_pid" 2> /dev/null || break',
+        "    sleep 0.1",
+        "done",
+        f"if ! read -r relay_port relay_token < {q(address_file)} 2> /dev/null; then",
+        f'    echo "{LOG_PREFIX} the API relay proxy did not start" >&2',
+        f"    medperf_finish {EXIT_RELAY_NOT_STARTED}",
+        "fi",
+        'relay_url="http://medperf:${relay_token}@127.0.0.1:${relay_port}"',
+        'export SINGULARITYENV_HTTPS_PROXY="$relay_url"',
+        'export SINGULARITYENV_https_proxy="$relay_url"',
+        f"export SINGULARITYENV_NO_PROXY={q(RELAY_NO_PROXY)}",
+        f"export SINGULARITYENV_no_proxy={q(RELAY_NO_PROXY)}",
+        f'echo "{LOG_PREFIX} API relay proxy listening on 127.0.0.1:$relay_port"',
+    ]
+
+
 def render_job_script(
     command: List[str],
     job_dir: str,
@@ -199,6 +274,7 @@ def render_job_script(
     setup_commands: Optional[str] = None,
     directives: List[str] = None,
     image_arch: Optional[str] = None,
+    api_relay: bool = False,
 ) -> str:
     """Renders the batch script that runs `command` on a compute node.
 
@@ -206,13 +282,16 @@ def render_job_script(
         command (List[str]): the container command MedPerf would run locally.
         job_dir (str): absolute directory, shared with compute nodes.
         task (str): MedPerf task name.
-        env (dict): variables to export before running the command.
+        env (dict): variables to export before running the command. "${NAME}"
+            values are taken from the job's environment.
         paths_to_check (List[str]): host paths that must be visible on the node.
             Bind sources of `command` are always checked.
         forward_gpu_visibility (bool): pass Slurm's CUDA_VISIBLE_DEVICES to the container.
         setup_commands (str): shell lines run before the container, inserted verbatim.
         directives (List[str]): #SBATCH resource lines.
         image_arch (str): architecture the image was built for, checked on the node.
+        api_relay (bool): start the API relay proxy and make it the container's
+            HTTPS proxy. The proxy script must be in job_dir.
 
     Returns:
         str: the script
@@ -274,8 +353,7 @@ def render_job_script(
         lines += _arch_check_lines(image_arch)
 
     if env:
-        lines += ["", "# Environment passed into the container."]
-        lines += [f"export {key}={q(value)}" for key, value in sorted(env.items())]
+        lines += _env_lines(env)
 
     if forward_gpu_visibility:
         lines += [
@@ -286,6 +364,9 @@ def render_job_script(
             '    export SINGULARITYENV_CUDA_VISIBLE_DEVICES="$CUDA_VISIBLE_DEVICES"',
             "fi",
         ]
+
+    if api_relay:
+        lines += _api_relay_lines(job_dir)
 
     lines += [
         "",

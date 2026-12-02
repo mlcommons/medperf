@@ -259,3 +259,34 @@ def test_get_sif_architecture_returns_none_when_unknown(mocker, outcome):
         outcome = {"return_value": mocker.Mock(returncode=0, stdout="no fs here")}
     mocker.patch.object(singularity_utils.subprocess, "run", **outcome)
     assert singularity_utils.get_sif_architecture("/i/m.sif", "apptainer") is None
+
+
+def test_slurm_api_relay_lets_the_container_reach_the_node_proxy(mocker, runner, ui):
+    # Arrange
+    config.launcher = "slurm"
+    config.slurm_api_relay = True
+    slurm = mocker.patch(PATCH_RUNNER.format("run_in_slurm"))
+
+    # Act
+    run(runner)
+
+    # Assert: no network namespace of its own, so it shares the node's loopback
+    assert "--network" not in slurm.call_args[0][0]
+    ui.print_warning.assert_not_called()
+
+
+def test_slurm_without_api_relay_keeps_network_disabled(mocker, runner):
+    config.launcher = "slurm"
+    slurm = mocker.patch(PATCH_RUNNER.format("run_in_slurm"))
+    run(runner)
+    command = slurm.call_args[0][0]
+    assert command[command.index("--network") + 1] == "none"
+
+
+def test_local_launcher_ignores_api_relay(mocker, runner):
+    config.launcher = "local"
+    config.slurm_api_relay = True
+    local = mocker.patch(PATCH_RUNNER.format("run_command"))
+    run(runner)
+    command = local.call_args[0][0]
+    assert command[command.index("--network") + 1] == "none"

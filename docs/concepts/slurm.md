@@ -48,6 +48,7 @@ With `--launcher slurm`, MedPerf still downloads and converts container images o
 | `--slurm-node-arch` | `slurm_node_arch` | compute nodes' CPU architecture (e.g. `aarch64`); images are checked against it before submission | the login node's architecture |
 | `--slurm-poll-interval` | `slurm_poll_interval` | seconds between status checks | `30` |
 | `--slurm-accounting-grace` | `slurm_accounting_grace` | seconds to wait for a job that left the queue but has no accounting record or exit code yet | `300` |
+| `--slurm-api-relay` | `slurm_api_relay` | relay the containers' HTTPS connections to the internet through MedPerf (see [API calls from containers](#api-calls-from-containers)) | off |
 
 MedPerf never invents resource values. Anything you leave unset is omitted from the job, and the cluster's defaults apply. Every job requests `--nodes=1 --ntasks=1` (a MedPerf container is one process) and `--no-requeue`.
 
@@ -76,7 +77,46 @@ Specific device IDs (`--gpus device=0,1`) are rejected with the Slurm launcher, 
 
 ### Container environment
 
-A container gets exactly the environment variables listed as `export` lines in its `job.sh`: those from its container config, those MedPerf sets for the task, and `PYTHONUNBUFFERED=1`. `SINGULARITYENV_*` / `APPTAINERENV_*` variables in the shell where you run `medperf` are not passed to jobs. To give jobs an extra variable, export it in `--slurm-setup-commands`, e.g. `--slurm-setup-commands "export SINGULARITYENV_MY_VAR=value"`.
+A container gets exactly the environment variables listed as `export` lines in its `job.sh`: those from its container config, those MedPerf sets for the task, `PYTHONUNBUFFERED=1`, and the proxy settings with `--slurm-api-relay`. `SINGULARITYENV_*` / `APPTAINERENV_*` variables in the shell where you run `medperf` are not passed to jobs. To give jobs an extra variable, export it in `--slurm-setup-commands`, e.g. `--slurm-setup-commands "export SINGULARITYENV_MY_VAR=value"`.
+
+A container config can take a value from the environment you run `medperf` in by writing it as `${NAME}`, for example to pass an API key without writing it into the config:
+
+```yaml
+tasks:
+  infer:
+    run_args:
+      environment:
+        OPENAI_API_KEY: ${OPENAI_API_KEY}
+```
+
+Export the variable before starting `medperf` (or the web UI). MedPerf refuses to submit the job if it is not set, and prints which variables it passes. Check those names: a container config can ask for any variable set in your environment this way. The value is not written into `job.sh`: the script refers to the variable, and `sbatch` passes your environment to the job. Only whole values of the form `${NAME}` are taken from your environment. Anything else, such as `Bearer ${NAME}`, is passed as written. This only applies with `--launcher slurm`.
+
+## API calls from containers
+
+Some containers call web APIs while they run, for example a model or a metrics container that calls an LLM. Compute nodes usually have no internet access, so with `--slurm-api-relay` MedPerf relays those calls through the login node:
+
+1. The job starts a small HTTPS proxy on the compute node (`api_relay_proxy.py`, run with the node's `python3`), and sets `HTTPS_PROXY` in the container to point at it.
+2. For each connection, the proxy creates a directory under `<job dir>/relay/` on the shared filesystem.
+3. MedPerf, on the login node, opens the connection to the real server and copies the bytes both ways through files in that directory.
+
+The traffic is not decrypted on the way: TLS runs between the container and the server, so neither the relay files nor MedPerf see API keys or request contents. MedPerf logs the host and the number of bytes of each connection.
+
+The container's code needs no changes. The OpenAI and Anthropic SDKs, as well as `requests`, `httpx`, `urllib` and `curl`, follow `HTTPS_PROXY` on their own. API keys are passed with `${NAME}` values in the container config (see [Container environment](#container-environment)), and the code sends them as usual.
+
+```bash
+export OPENAI_API_KEY=...
+medperf --launcher slurm --slurm-api-relay benchmark run -b 1 -d 5
+```
+
+In the web UI, turn on **API Relay** under **Settings → Container Execution → Run on Slurm**. Variables referenced with `${NAME}` must be exported in the shell where you start `medperf web-ui run`.
+
+Things to know:
+
+- **Only HTTPS is relayed.** Plain `http://` URLs, and clients that ignore `HTTPS_PROXY` (`aiohttp` without `trust_env=True`, gRPC, raw sockets), do not go through the relay.
+- **Only public internet addresses are reachable.** The relay refuses addresses on the login node itself or on private networks, so a container cannot reach services there, such as a local MedPerf server.
+- **The container shares the compute node's network.** Without the relay, containers run with no network at all. With it, they need the node's loopback to reach the proxy, so they can also reach the cluster's internal network from the node. Use the relay only for containers you trust with that, for example in evaluations on public data.
+- **Calls are slower.** Each connection passes through the shared filesystem, which adds a few hundred milliseconds or more to each call, depending on the filesystem.
+- `medperf` must keep running for the relay to work, as it must for every Slurm job.
 
 ## Running and monitoring tasks
 
@@ -104,6 +144,7 @@ Each submission gets its own directory under the jobs directory:
 | `job.log` | stdout and stderr of the job: MedPerf's `MEDPERF-SLURM:` markers and the container's output |
 | `exit_code` | exit code of the container, written by the job script |
 | `medperf_status.json` | job ID, final Slurm state, exit code and MedPerf's verdict |
+| `api_relay_proxy.py` | with `--slurm-api-relay`: the proxy the job runs. Its `relay/` directory holds the open connections while the job runs, and is removed afterwards |
 
 The container output is also copied to the usual MedPerf task log (for example `~/.medperf/experiments_logs/...`). MedPerf never deletes job directories, so remove old ones yourself when you no longer need them.
 
@@ -128,7 +169,7 @@ There are two different limits:
 
 - `medperf` blocks while the job runs. There is no submit-and-detach mode yet.
 - One Slurm job per container task. All tasks of one command use the same resource settings (there are no per-task overrides yet).
-- Tasks that publish network ports (the training aggregator, `get_server_cert`) are rejected with `--launcher slurm`. Tasks that need outbound network access (certificate retrieval, training) are submitted with a warning, and will fail on clusters whose compute nodes have no internet. Run those with `--launcher local`.
+- Tasks that publish network ports (the training aggregator, `get_server_cert`) are rejected with `--launcher slurm`. Tasks that need outbound network access (certificate retrieval, training) are submitted with a warning, and will fail on clusters whose compute nodes have no internet. Run those with `--launcher local`, or with `--slurm-api-relay` if all they need is HTTPS.
 - `--platform docker` cannot be combined with `--launcher slurm`.
 - On clusters that allocate whole nodes (such as JUPITER), every task is charged as at least one full node for its run time, however small the task is.
 
@@ -161,3 +202,4 @@ These tests do not prove the integration works on a real cluster. Use the checkl
     - Ctrl+C on a pending job: `sacct -j <id>` shows `CANCELLED`,
     - a wrong `--slurm-account`: the `sbatch` rejection message is shown.
 7. **GPUs:** run with `--gpus all --slurm-gres gpu:4` and confirm that the container sees 4 GPUs. JSC documents that single-task jobs may see only one GPU. If that happens, add `--slurm-setup-commands "export CUDA_VISIBLE_DEVICES=0,1,2,3"`.
+8. **API relay:** check that `python3` exists on a compute node (`srun -A <budget> -p booster -N1 -t 5 python3 --version`). Then run a container that calls an API with `--slurm-api-relay`, and check that `job.log` shows `API relay proxy listening` and that the call succeeds.

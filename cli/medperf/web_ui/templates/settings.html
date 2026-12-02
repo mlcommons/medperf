@@ -70,6 +70,14 @@
                     {% for name, label in slurm_fields %}
                     {{ slurm_input(name, label) }}
                     {% endfor %}
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                        <label for="slurm_api_relay" class="sm:w-48 font-semibold text-secondary">API Relay</label>
+                        <div class="flex flex-1 max-w-md items-center">
+                            <input type="checkbox" id="slurm_api_relay" name="slurm_api_relay" class="w-5 h-5 rounded border-border-strong text-brand focus:ring-brand-accent cursor-pointer" {% if slurm_api_relay %}checked{% endif %} {% if task_running %}disabled{% endif %}>
+                            <span class="ml-3 text-sm text-muted-fg">Relay the containers' HTTPS connections through MedPerf</span>
+                            <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.GlobalOptions.slurm_api_relay }}"><i class="fas fa-info-circle text-lg"></i></span>
+                        </div>
+                    </div>
                     <details>
                         <summary class="cursor-pointer select-none font-semibold text-brand-accent">Advanced Slurm options</summary>
                         <div class="space-y-6 mt-6">
