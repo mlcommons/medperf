@@ -45,6 +45,8 @@
         var failed = false;
         // Incremented on each new search, so late answers of older ones are ignored
         var requestSeq = 0;
+        // Entities in the list, by ID
+        var loadedItems = {};
 
         function isOpen() {
             return !panel.classList.contains("hidden");
@@ -111,10 +113,19 @@
             }
         }
 
-        /** Select an entity: store its ID and show its label. */
-        function selectOption(value, label) {
-            hiddenInput.value = value;
-            showValue(label);
+        /** Text shown for an entity once selected, e.g. "name (ID: 3)". */
+        function itemLabel(item) {
+            return item.label || item.name || String(item.id);
+        }
+
+        /**
+         * Select an entity: store its ID and show its label. The whole entity
+         * (e.g. its state) is available to the page as `root.selectedItem`.
+         */
+        function selectOption(item) {
+            hiddenInput.value = String(item.id);
+            root.selectedItem = item;
+            showValue(itemLabel(item));
             closePanel(true);
             dispatchChange();
         }
@@ -122,6 +133,7 @@
         /** Unselect the current entity. */
         function clearSelection() {
             hiddenInput.value = "";
+            root.selectedItem = null;
             showValue("");
             markSelected();
             dispatchChange();
@@ -203,12 +215,12 @@
         /** Add the given entities at the end of the list. */
         function appendResults(items) {
             items.forEach(function (item) {
-                var label = item.label || item.name || String(item.id);
+                loadedItems[String(item.id)] = item;
+                var label = itemLabel(item);
                 var li = document.createElement("li");
                 li.id = resultsList.id + "-" + item.id;
                 li.className = "searchable-select-option cursor-pointer";
                 li.dataset.value = String(item.id);
-                li.dataset.label = label;
                 li.setAttribute("role", "option");
 
                 var row = document.createElement("div");
@@ -250,7 +262,7 @@
                         return;
                     }
                     if (e.target.closest(".searchable-select-details")) return;
-                    selectOption(item.id, label);
+                    selectOption(item);
                 });
                 resultsList.appendChild(li);
             });
@@ -282,6 +294,7 @@
             if (reset) {
                 requestSeq += 1;
                 resultsList.innerHTML = "";
+                loadedItems = {};
                 resultsList.scrollTop = 0;
                 activeIndex = -1;
                 nextOffset = 0;
@@ -352,7 +365,9 @@
                 .then(function (data) {
                     var results = data.results || [];
                     if (results.length && hiddenInput.value === String(results[0].id)) {
-                        showValue(results[0].label || results[0].name);
+                        root.selectedItem = results[0];
+                        showValue(itemLabel(results[0]));
+                        dispatchChange();
                     }
                 })
                 .catch(function () {});
@@ -392,7 +407,7 @@
             } else if (e.key === "Enter") {
                 e.preventDefault();
                 var opt = options[activeIndex];
-                if (opt) selectOption(opt.dataset.value, opt.dataset.label);
+                if (opt) selectOption(loadedItems[opt.dataset.value]);
             } else if (e.key === "Escape") {
                 e.preventDefault();
                 closePanel(true);

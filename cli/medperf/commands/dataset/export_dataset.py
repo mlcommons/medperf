@@ -28,7 +28,13 @@ class ExportDataset:
         self.archive_config = {}
 
     def _add_raw_paths(self):
-        data_path, labels_path = self.dataset.get_raw_paths()
+        try:
+            data_path, labels_path = self.dataset.get_raw_paths()
+        except FileNotFoundError:
+            raise ExecutionError(
+                f"Dataset {self.dataset_id} was not registered or imported on this machine."
+                " Export it from the machine where its data is."
+            )
 
         # checks if raw_data_path exists
         if not os.path.exists(data_path):
@@ -55,6 +61,13 @@ class ExportDataset:
         # If the dataset is in development, it'll need the raw paths as well.
         if self.dataset.state == "DEVELOPMENT":
             self._add_raw_paths()
+        elif not os.path.exists(self.dataset.data_path):
+            # An operational dataset is always prepared: without its prepared
+            # data here, the archive would hold nothing to import.
+            raise ExecutionError(
+                f"Cannot find the prepared data of dataset {self.dataset_id} on this machine."
+                " Export it from the machine where it was prepared."
+            )
 
         tmp_path = generate_tmp_path()
         os.makedirs(tmp_path, exist_ok=True)

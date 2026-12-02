@@ -4,6 +4,7 @@ from medperf.account_management import get_medperf_user_data
 from medperf.entities.aggregator import Aggregator
 from medperf.entities.benchmark import Benchmark
 from medperf.entities.cube import Cube
+from medperf.entities.dataset import Dataset
 from medperf.entities.model import Model
 from medperf.entities.training_exp import TrainingExp
 from medperf.web_ui.utils import get_container_type, normalize_search_query
@@ -14,6 +15,7 @@ ENTITY_TYPES = {
     "container": Cube,
     "aggregator": Aggregator,
     "training": TrainingExp,
+    "dataset": Dataset,
 }
 
 DETAIL_URL_PREFIXES = {
@@ -22,6 +24,7 @@ DETAIL_URL_PREFIXES = {
     "container": "/containers",
     "aggregator": "/aggregators",
     "training": "/training",
+    "dataset": "/datasets",
 }
 
 CONTAINER_TYPE_FILTERS = {
@@ -90,6 +93,7 @@ def _entity_option(entity, entity_type: str, my_user_id: Optional[int] = None) -
         "id": entity.id,
         "name": name,
         "label": label,
+        "state": getattr(entity, "state", None),
         "details": _entity_details(entity, entity_type, my_user_id),
         "url": f"{DETAIL_URL_PREFIXES[entity_type]}/ui/display/{entity.id}",
     }

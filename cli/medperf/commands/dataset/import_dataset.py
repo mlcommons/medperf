@@ -47,7 +47,9 @@ class ImportDataset:
     def untar_files(self):
         extracted_path = generate_tmp_path()
         os.makedirs(extracted_path, exist_ok=True)
-        self.tarfiles = untar(self.input_path, remove=False, extract_to=extracted_path)
+        self.tarfiles = untar(
+            self.input_path, remove=False, extract_to=extracted_path, safe=True
+        )
 
     def _validate_archive_config(self, archive_config):
         archive_dataset_id = archive_config.get("dataset")

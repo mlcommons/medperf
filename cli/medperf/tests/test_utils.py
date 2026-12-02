@@ -1,5 +1,6 @@
 import os
-from medperf.exceptions import InvalidArgumentError
+import tarfile
+from medperf.exceptions import ExecutionError, InvalidArgumentError
 import pytest
 import logging
 from pathlib import Path
@@ -211,6 +212,21 @@ def test_untar_removes_tarfile(mocker, file):
 
     # Assert
     spy.assert_called_once_with(file)
+
+
+@pytest.mark.skipif(
+    not hasattr(tarfile, "data_filter"), reason="Needs tarfile extraction filters"
+)
+def test_untar_safe_refuses_members_outside_extraction_folder(fs):
+    # Arrange
+    fs.create_file("/outside.txt", contents="x")
+    with tarfile.open("/archive.gz", "w:gz") as tar:
+        tar.add("/outside.txt", arcname="../outside.txt")
+    os.makedirs("/extract")
+
+    # Act & Assert
+    with pytest.raises(ExecutionError):
+        utils.untar("/archive.gz", remove=False, extract_to="/extract", safe=True)
 
 
 def test_approval_prompt_asks_for_user_input(mocker, ui):

@@ -60,6 +60,7 @@ def test_export_if_operation_dataset_length_of_yaml_paths_keys_equal_2(export_da
 
     # Arrange
     export_dataset.dataset.state = "OPERATION"
+    os.makedirs(export_dataset.dataset.data_path)
 
     # Act
     export_dataset.prepare()
@@ -72,6 +73,7 @@ def test_export_if_operation_dataset_number_of_folders_to_archive(export_dataset
 
     # Arrange
     export_dataset.dataset.state = "OPERATION"
+    os.makedirs(export_dataset.dataset.data_path)
 
     # Act
     export_dataset.prepare()
@@ -134,3 +136,23 @@ def test_export_if_tar_gz_file_is_created_at_output_path(export_dataset):
 
     # Assert
     assert os.path.exists(export_dataset.output_path) is True
+
+
+def test_export_fails_if_operation_dataset_is_not_prepared_locally(export_dataset):
+
+    # Arrange
+    export_dataset.dataset.state = "OPERATION"
+
+    # Act & Assert
+    with pytest.raises(ExecutionError):
+        export_dataset.prepare()
+
+
+def test_export_fails_if_development_dataset_is_not_on_this_machine(export_dataset):
+
+    # Arrange
+    export_dataset.dataset.state = "DEVELOPMENT"
+
+    # Act & Assert
+    with pytest.raises(ExecutionError):
+        export_dataset.prepare()

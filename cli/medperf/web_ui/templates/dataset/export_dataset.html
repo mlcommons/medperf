@@ -1,4 +1,4 @@
-{# Dataset export form (backup to a tar.gz file). #}
+{# Dataset export form (backup to a .gz file). #}
 {% extends "detail_base.html" %}
 {% import "macros/container_macros.html" as container_macros %}
 {% import "macros/modal_macros.html" as modal_macros %}
@@ -48,7 +48,8 @@
         </div>
     </div>
 
-    <form id="dataset-export-form" class="space-y-6" action="/dataset/ui/export" method="post" data-panel-title="Exporting dataset" data-confirm-message="export this dataset?">
+    <form id="dataset-export-form" class="space-y-6" action="/datasets/export" method="post" data-panel-title="Exporting dataset" data-confirm-message="export this dataset?">
+        <input type="hidden" name="entity_id" value="{{ dataset.id }}">
         <div>
             <label for="output-path" class="block text-secondary font-semibold mb-2">Output Folder</label>
             <div class="flex flex-wrap items-stretch gap-2">
@@ -74,10 +75,10 @@
 <script src="{{ url_for('static', path='js/event_handler.js') }}"></script>
 <script src="{{ url_for('static', path='js/datasets/dataset_export.js') }}"></script>
 <script src="{{ url_for('static', path='js/folder_browsing.js') }}"></script>
-{% if task_running and request.app.state.task.name == "export_dataset" and request.app.state.task.formData.get("dataset_id", "") == dataset.id|string %}
+{% if task_running and request.app.state.task.name == "export_dataset" and request.app.state.task.formData.get("entity_id", "") == dataset.id|string %}
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        resumeRunningTask("#export-dataset-form");
+        resumeRunningTask("#dataset-export-form");
     });
 </script>
 {% endif %}
