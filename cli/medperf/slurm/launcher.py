@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import platform
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -13,14 +14,20 @@ from medperf import config
 from medperf.exceptions import ExecutionError, InvalidArgumentError
 from medperf.utils import generate_tmp_uid
 from . import commands
+from .api_relay import ApiRelay
 from .commands import JobRef, JobStatus
 from .job_script import (
     EXIT_ARCH_MISMATCH,
     EXIT_CODE_FILENAME,
+    EXIT_HOST_ENV_NOT_SET,
     EXIT_PATH_NOT_VISIBLE,
+    EXIT_RELAY_NOT_STARTED,
     EXIT_RUNTIME_NOT_FOUND,
     LOG_FILENAME,
+    RELAY_DIRNAME,
+    RELAY_PROXY_FILENAME,
     SCRIPT_FILENAME,
+    host_env_reference,
     job_name_for_task,
     normalize_arch,
     parse_extra_args,
@@ -85,6 +92,17 @@ def describe_exit_code(rc: int) -> str:
         return (
             "could not find the container runtime on the compute node. Load it with "
             "--slurm-setup-commands (e.g. a 'module load' line) or check site access"
+        )
+    if rc == EXIT_HOST_ENV_NOT_SET:
+        return (
+            "could not start the container because a variable it takes from your "
+            "environment was not passed to the job. Check that --slurm-extra-args "
+            "does not restrict the job's environment with --export"
+        )
+    if rc == EXIT_RELAY_NOT_STARTED:
+        return (
+            "could not start the API relay proxy on the compute node. It needs "
+            "python3 there: load it with --slurm-setup-commands if needed"
         )
     if rc == EXIT_ARCH_MISMATCH:
         return (
@@ -385,6 +403,30 @@ def _warn_about_configuration(job_dir: str, paths: List[str], gpu_enabled: bool)
         )
 
 
+def check_host_environment(env: Dict[str, str]):
+    # "${NAME}" container environment values are taken from MedPerf's environment
+    names = sorted({host_env_reference(value) for value in env.values()} - {None})
+    missing = [name for name in names if name not in os.environ]
+    if missing:
+        raise InvalidArgumentError(
+            f"The container takes {', '.join(missing)} from your environment, but "
+            "it is not set. Export it in the shell where you start MedPerf."
+        )
+    if names:
+        config.ui.print(
+            f"> Passing {', '.join(names)} from your environment to the container"
+        )
+
+
+def prepare_api_relay(job_dir: str) -> ApiRelay:
+    relay_dir = os.path.join(job_dir, RELAY_DIRNAME)
+    os.makedirs(relay_dir, mode=0o700)
+    # The compute node runs its own copy, so it does not need MedPerf installed
+    proxy_source = os.path.join(os.path.dirname(__file__), RELAY_PROXY_FILENAME)
+    shutil.copyfile(proxy_source, os.path.join(job_dir, RELAY_PROXY_FILENAME))
+    return ApiRelay(relay_dir)
+
+
 def cancel_all_jobs():
     # Cancels the jobs MedPerf is waiting for, and stops new ones from being
     # submitted. Used when the web UI server stops: its tasks run in worker threads,
@@ -393,6 +435,31 @@ def cancel_all_jobs():
     for job in list(config.running_containers.values()):
         if isinstance(job, SlurmJob):
             job.cancel()
+
+
+def follow_job(job: SlurmJob, timeout: int, relay: Optional[ApiRelay]) -> JobStatus:
+    # Waits for the submitted job, relaying its API connections meanwhile
+    if relay is not None:
+        relay.start()
+        config.ui.print(
+            "> The container's HTTPS connections are relayed to the internet "
+            "through MedPerf"
+        )
+    if job.task:
+        config.running_containers[job.task] = job
+    try:
+        return job.wait(timeout)
+    except BaseException as e:
+        # Covers Ctrl+C, MedPerf timeouts and monitoring errors: never leave the
+        # job running after MedPerf stops tracking it.
+        logging.info(f"Stopping Slurm job {job.job} because of: {e!r}")
+        job.cancel()
+        raise
+    finally:
+        if job.task:
+            config.running_containers.pop(job.task, None)
+        if relay is not None:
+            relay.stop()
 
 
 def run_in_slurm(
@@ -421,9 +488,11 @@ def run_in_slurm(
     extra_args = parse_extra_args(config.slurm_extra_args)
     paths_to_check = paths_to_check or []
     env = {**DEFAULT_CONTAINER_ENV, **(env or {})}
+    check_host_environment(env)
 
     job_dir = create_job_dir(task)
     _warn_about_configuration(job_dir, paths_to_check, gpu_enabled)
+    relay = prepare_api_relay(job_dir) if config.slurm_api_relay else None
 
     job = SlurmJob(job_dir, task)
     job.write_script(
@@ -437,25 +506,13 @@ def run_in_slurm(
             setup_commands=config.slurm_setup_commands,
             directives=directives,
             image_arch=image_arch,
+            api_relay=relay is not None,
         )
     )
     job.submit(extra_args)
     config.ui.print(f"> Submitted Slurm job {job.job} for task '{task}'")
     config.ui.print(f"> Job log: {job.log_path}")
-
-    if task:
-        config.running_containers[task] = job
-    try:
-        status = job.wait(timeout)
-    except BaseException as e:
-        # Covers Ctrl+C, MedPerf timeouts and monitoring errors: never leave the
-        # job running after MedPerf stops tracking it.
-        logging.info(f"Stopping Slurm job {job.job} because of: {e!r}")
-        job.cancel()
-        raise
-    finally:
-        if task:
-            config.running_containers.pop(task, None)
+    status = follow_job(job, timeout, relay)
 
     exit_code = job.read_exit_code()
     if exit_code is None and status.state == commands.SUCCESS_STATE:

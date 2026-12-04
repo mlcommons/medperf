@@ -19,8 +19,9 @@ from medperf.containers.runners.singularity_utils import (
     get_sif_architecture,
 )
 from medperf.exceptions import ExecutionError, SlurmCommandError
-from medperf.slurm import launcher, run_in_slurm
+from medperf.slurm import api_relay, launcher, run_in_slurm
 from medperf.slurm.job_script import render_job_script, resource_directives
+from medperf.tests.slurm.https_server import HTTPSServer
 from medperf.ui.cli import CLI
 
 FAKE_SLURM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_slurm.py")
@@ -419,3 +420,69 @@ def test_container_output_streams_while_the_job_runs(monkeypatch):
     for name in os.listdir(config.slurm_jobs_dir):
         shutil.rmtree(os.path.join(config.slurm_jobs_dir, name))
     assert first_line_seen_while_running(command)
+
+
+# What a container's code does to call an LLM API: a plain HTTPS request with a
+# hardcoded URL and an API key from its environment, and no proxy settings. In a
+# real job, apptainer turns SINGULARITYENV_X into X inside the container.
+API_CLIENT = """
+import os, ssl, sys, urllib.request
+for name in ("HTTPS_PROXY", "API_KEY"):
+    os.environ[name] = os.environ["SINGULARITYENV_" + name]
+request = urllib.request.Request(
+    sys.argv[2],
+    data=b"question",
+    headers={"Authorization": "Bearer " + os.environ["API_KEY"]},
+)
+context = ssl.create_default_context(cafile=sys.argv[1])
+print(urllib.request.urlopen(request, context=context).read().decode())
+"""
+
+
+def test_api_calls_are_relayed_from_the_job(tmp_path, monkeypatch):
+    # Arrange
+    config.slurm_api_relay = True
+    monkeypatch.setattr(api_relay, "is_public_address", lambda address: True)
+    monkeypatch.setenv("TEST_API_KEY", "sk-from-login-node")
+    client = tmp_path / "client.py"
+    client.write_text(API_CLIENT)
+
+    # Act
+    with HTTPSServer(tmp_path) as server:
+        log = run_in_slurm(
+            ["python3", str(client), server.cert_path, f"{server.url}/v1/chat"],
+            task="infer",
+            env={"SINGULARITYENV_API_KEY": "${TEST_API_KEY}"},
+        )
+
+    # Assert
+    assert "API relay proxy listening on 127.0.0.1:" in log
+    assert '"authorization": "Bearer sk-from-login-node"' in log
+    assert '"body": "question"' in log
+    [job_dir] = job_dirs()
+    with open(os.path.join(job_dir, "job.sh")) as f:
+        assert "sk-from-login-node" not in f.read()
+    assert not os.path.exists(os.path.join(job_dir, "relay"))
+
+
+def test_relay_errors_reach_the_job_log(tmp_path):
+    # Arrange: the relay refuses addresses that are not on the public internet
+    config.slurm_api_relay = True
+    client = tmp_path / "client.py"
+    client.write_text(API_CLIENT)
+
+    # Act
+    with HTTPSServer(tmp_path) as server:
+        with pytest.raises(ExecutionError) as error:
+            run_in_slurm(
+                ["python3", str(client), server.cert_path, server.url],
+                task="infer",
+                env={"SINGULARITYENV_API_KEY": "x"},
+            )
+
+    # Assert
+    [job_dir] = job_dirs()
+    with open(os.path.join(job_dir, "job.log")) as f:
+        log = f.read()
+    assert "API relay: could not relay a connection: localhost is not a public" in log
+    assert "container exited with code 1" in str(error.value)

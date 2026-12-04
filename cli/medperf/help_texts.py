@@ -142,6 +142,10 @@ class GlobalOptions:
         "Seconds to keep waiting for a job that has left the queue but has no "
         "accounting record or exit code file yet"
     )
+    slurm_api_relay = (
+        "Relay the containers' HTTPS connections to the internet through MedPerf, "
+        "for compute nodes without internet access (e.g. for LLM API calls)"
+    )
     cleanup = "Whether to clean up temporary MedPerf storage after execution"
     certificate_authority_id = "Certificate Authority ID to configure the client with"
     certificate_authority_fingerprint = (

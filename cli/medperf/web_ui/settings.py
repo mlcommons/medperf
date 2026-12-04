@@ -49,12 +49,16 @@ SLURM_ADVANCED_FIELDS = [
 # Integer options: optional ones are unset when empty, required ones are not
 SLURM_OPTIONAL_INT_FIELDS = {"slurm_cpus_per_task"}
 SLURM_REQUIRED_INT_FIELDS = {"slurm_poll_interval", "slurm_accounting_grace"}
+# Checkbox options: the form sends "on" when checked, and nothing otherwise
+SLURM_BOOL_FIELDS = {"slurm_api_relay"}
 
 
 def _parse_slurm_field(name: str, value: str):
     """Convert a Slurm option from the settings form to its profile value.
     An empty value unsets the option (the cluster's default applies)."""
     value = value.strip()
+    if name in SLURM_BOOL_FIELDS:
+        return value == "on"
     if name in SLURM_OPTIONAL_INT_FIELDS | SLURM_REQUIRED_INT_FIELDS:
         if not value and name in SLURM_OPTIONAL_INT_FIELDS:
             return None
@@ -118,6 +122,7 @@ def settings_ui(request: Request, current_user: bool = Depends(check_user_ui)):
                 name: getattr(config, name)
                 for name, _ in SLURM_FIELDS + SLURM_ADVANCED_FIELDS
             },
+            "slurm_api_relay": config.slurm_api_relay,
             "cas": cas,
             "default_ca": config.certificate_authority_id,
             "default_fingerprint": config.certificate_authority_fingerprint,
@@ -174,6 +179,7 @@ def edit_profile(
     slurm_node_arch: str = Form(None),
     slurm_poll_interval: str = Form(None),
     slurm_accounting_grace: str = Form(None),
+    slurm_api_relay: str = Form(None),
     ca: int = Form(None),
     fingerprint: str = Form(None),
     current_user: bool = Depends(check_user_api),
@@ -191,6 +197,7 @@ def edit_profile(
         "slurm_node_arch": slurm_node_arch,
         "slurm_poll_interval": slurm_poll_interval,
         "slurm_accounting_grace": slurm_accounting_grace,
+        "slurm_api_relay": slurm_api_relay,
     }
     # Each settings form sends only its own fields; the others are kept.
     fields = {

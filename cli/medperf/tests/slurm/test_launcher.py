@@ -5,11 +5,13 @@ import pytest
 
 from medperf import config
 from medperf.exceptions import ExecutionError, InvalidArgumentError
-from medperf.slurm import launcher
+from medperf.slurm import api_relay_proxy, launcher
 from medperf.slurm.commands import JobRef, JobStatus
 from medperf.slurm.job_script import (
     EXIT_ARCH_MISMATCH,
+    EXIT_HOST_ENV_NOT_SET,
     EXIT_PATH_NOT_VISIBLE,
+    EXIT_RELAY_NOT_STARTED,
     EXIT_RUNTIME_NOT_FOUND,
 )
 from medperf.slurm.launcher import SlurmJob, evaluate_outcome
@@ -668,3 +670,109 @@ def test_cancel_ends_the_wait_immediately(mocker, slurm_config, ui):
     # Assert: returned without waiting out the poll interval
     stream.assert_not_called()
     assert not job._wake.is_set()
+
+
+# ---------------------------------------------------------------- API relay and host environment
+
+
+@pytest.fixture
+def relay_class(mocker, fs):
+    # The proxy script is copied from the MedPerf package into the job directory
+    fs.add_real_file(api_relay_proxy.__file__, read_only=True)
+    return mocker.patch(PATCH_LAUNCHER.format("ApiRelay"))
+
+
+def test_run_in_slurm_relays_api_connections_while_the_job_runs(
+    mocker, submit, ui, relay_class
+):
+    # Arrange
+    config.slurm_api_relay = True
+    events = []
+    relay = relay_class.return_value
+    relay.start.side_effect = lambda: events.append("start")
+    relay.stop.side_effect = lambda: events.append("stop")
+    submit.side_effect = lambda *args: events.append("submit") or JobRef("200")
+    query = finish_job(0)
+
+    def query_status(job_ref):
+        events.append("wait")
+        return query(job_ref)
+
+    mocker.patch(PATCH_LAUNCHER.format("commands.query_status"), side_effect=query_status)
+
+    # Act
+    launcher.run_in_slurm(COMMAND, task="infer")
+
+    # Assert
+    assert events == ["submit", "start", "wait", "stop"]
+    job_dir = os.path.dirname(submit.call_args[0][0])
+    relay_class.assert_called_once_with(os.path.join(job_dir, "relay"))
+    assert os.path.isfile(os.path.join(job_dir, "api_relay_proxy.py"))
+    assert "api_relay_proxy.py" in script_of(submit)
+
+
+def test_run_in_slurm_stops_the_relay_when_monitoring_fails(
+    mocker, submit, ui, relay_class
+):
+    # Arrange
+    config.slurm_api_relay = True
+    mocker.patch(PATCH_LAUNCHER.format("commands.cancel"))
+    mocker.patch(
+        PATCH_LAUNCHER.format("commands.query_status"), side_effect=KeyboardInterrupt
+    )
+
+    # Act
+    with pytest.raises(KeyboardInterrupt):
+        launcher.run_in_slurm(COMMAND, task="infer")
+
+    # Assert
+    relay_class.return_value.stop.assert_called_once()
+
+
+def test_run_in_slurm_has_no_relay_by_default(mocker, submit, ui, relay_class):
+    mocker.patch(PATCH_LAUNCHER.format("commands.query_status"), side_effect=finish_job(0))
+    launcher.run_in_slurm(COMMAND, task="infer")
+    relay_class.assert_not_called()
+    assert "api_relay_proxy.py" not in script_of(submit)
+
+
+def test_run_in_slurm_passes_referenced_variables_without_writing_them(
+    mocker, submit, ui, monkeypatch
+):
+    # Arrange
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret")
+    mocker.patch(PATCH_LAUNCHER.format("commands.query_status"), side_effect=finish_job(0))
+
+    # Act
+    launcher.run_in_slurm(
+        COMMAND, task="infer", env={"SINGULARITYENV_OPENAI_API_KEY": "${OPENAI_API_KEY}"}
+    )
+
+    # Assert
+    assert "sk-secret" not in script_of(submit)
+    printed = [c.args[0] for c in ui.print.call_args_list]
+    assert "> Passing OPENAI_API_KEY from your environment to the container" in printed
+
+
+def test_run_in_slurm_rejects_referenced_variables_that_are_not_set(
+    mocker, submit, ui, monkeypatch
+):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(InvalidArgumentError, match="OPENAI_API_KEY"):
+        launcher.run_in_slurm(
+            COMMAND,
+            task="infer",
+            env={"SINGULARITYENV_OPENAI_API_KEY": "${OPENAI_API_KEY}"},
+        )
+    submit.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "rc,expected",
+    [
+        (EXIT_HOST_ENV_NOT_SET, "--export"),
+        (EXIT_RELAY_NOT_STARTED, "python3"),
+    ],
+)
+def test_relay_and_environment_failures_are_explained(rc, expected):
+    assert expected in launcher.describe_exit_code(rc)

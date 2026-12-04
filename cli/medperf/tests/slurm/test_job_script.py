@@ -275,3 +275,50 @@ def test_job_script_without_known_architecture_skips_the_check():
 def test_job_script_rejects_unsafe_architecture_values():
     with pytest.raises(InvalidArgumentError):
         render(image_arch="amd64; rm -rf ~")
+
+
+# ---------------------------------------------------------------- API relay and host environment
+
+
+def test_job_script_takes_referenced_values_from_the_job_environment():
+    # Act
+    script = render(env={"SINGULARITYENV_OPENAI_API_KEY": "${OPENAI_API_KEY}"})
+
+    # Assert: the key's value is never written into the script
+    assert 'export SINGULARITYENV_OPENAI_API_KEY="${OPENAI_API_KEY}"' in script
+    assert "for name in OPENAI_API_KEY; do" in script
+    assert f"medperf_finish {job_script.EXIT_HOST_ENV_NOT_SET}" in script
+
+
+@pytest.mark.parametrize("value", ["$OPENAI_API_KEY", "${A}b", "Bearer ${A}", "${A-B}"])
+def test_job_script_keeps_other_values_literal(value):
+    script = render(env={"SINGULARITYENV_X": value})
+    assert f"export SINGULARITYENV_X={shlex.quote(value)}" in script
+    assert "for name in" not in script
+
+
+def test_host_env_reference():
+    assert job_script.host_env_reference("${GEMINI_API_KEY}") == "GEMINI_API_KEY"
+    assert job_script.host_env_reference("${1X}") is None
+    assert job_script.host_env_reference("value") is None
+
+
+def test_job_script_starts_the_api_relay_proxy_before_the_container():
+    # Act
+    script = render(api_relay=True)
+
+    # Assert
+    proxy = f"python3 {JOB_DIR}/api_relay_proxy.py {JOB_DIR}/relay &"
+    assert proxy in script
+    assert 'export SINGULARITYENV_HTTPS_PROXY="$relay_url"' in script
+    assert 'export SINGULARITYENV_https_proxy="$relay_url"' in script
+    assert "export SINGULARITYENV_NO_PROXY=localhost,127.0.0.1,::1" in script
+    assert "trap 'kill \"$relay_pid\" 2> /dev/null' EXIT" in script
+    assert f"medperf_finish {job_script.EXIT_RELAY_NOT_STARTED}" in script
+    assert script.index(proxy) < script.index("apptainer run")
+
+
+def test_job_script_without_api_relay_has_no_proxy():
+    script = render()
+    assert "api_relay_proxy.py" not in script
+    assert "HTTPS_PROXY" not in script

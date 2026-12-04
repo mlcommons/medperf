@@ -209,6 +209,11 @@ def configurable(func: Callable) -> Callable:
             "--slurm-accounting-grace",
             help=help_texts.GlobalOptions.slurm_accounting_grace,
         ),
+        slurm_api_relay: bool = typer.Option(
+            config.slurm_api_relay,
+            "--slurm-api-relay/--no-slurm-api-relay",
+            help=help_texts.GlobalOptions.slurm_api_relay,
+        ),
         cleanup: bool = typer.Option(
             config.cleanup,
             "--cleanup/--no-cleanup",
@@ -360,6 +365,11 @@ def add_inline_parameters(func: Callable) -> Callable:
             config.slurm_accounting_grace,
             "--slurm-accounting-grace",
             help=help_texts.GlobalOptions.slurm_accounting_grace,
+        ),
+        slurm_api_relay: bool = typer.Option(
+            config.slurm_api_relay,
+            "--slurm-api-relay/--no-slurm-api-relay",
+            help=help_texts.GlobalOptions.slurm_api_relay,
         ),
         cleanup: bool = typer.Option(
             config.cleanup,
