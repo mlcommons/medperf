@@ -99,6 +99,8 @@ certificates_folder = "certificates"
 dashboards_folder = "dashboards"
 assets_folder = "assets"
 models_folder = "models"
+evaluation_experiments_folder = "evaluation_experiments"
+experiment_results_folder = "experiment_results"
 
 default_base_storage = str(Path.home().resolve() / ".medperf")
 
@@ -191,6 +193,14 @@ storage = {
         "base": default_base_storage,
         "name": models_folder,
     },
+    "evaluation_experiments_folder": {
+        "base": default_base_storage,
+        "name": evaluation_experiments_folder,
+    },
+    "experiment_results_folder": {
+        "base": default_base_storage,
+        "name": experiment_results_folder,
+    },
 }
 
 root_folders = [
@@ -218,6 +228,8 @@ server_folders = [
     "dashboards_folder",
     "assets_folder",
     "models_folder",
+    "evaluation_experiments_folder",
+    "experiment_results_folder",
 ]
 
 # MedPerf filenames conventions
@@ -242,6 +254,8 @@ tarball_filename = "tmp.tar.gz"
 demo_dset_paths_file = "paths.yaml"
 mlcube_cache_file = ".cache_metadata.yaml"
 training_exps_filename = "training-info.yaml"
+evaluation_experiment_file = "evaluation-experiment-info.yaml"
+experiment_result_info_file = "experiment-result-info.yaml"
 participants_list_filename = "cols.yaml"
 training_exp_plan_filename = "plan.yaml"
 training_exp_status_filename = "status.yaml"

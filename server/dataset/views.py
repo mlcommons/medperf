@@ -17,6 +17,7 @@ from utils.list_mixins import SearchableOrderingListMixin
 class DatasetList(SearchableOrderingListMixin, GenericAPIView):
     serializer_class = DatasetPublicSerializer
     queryset = ""
+    filterset_fields = ("is_public",)
 
     @extend_schema(operation_id="datasets_retrieve_all")
     def get(self, request, format=None):
@@ -62,9 +63,9 @@ class DatasetDetail(GenericAPIView):
         Retrieve a dataset instance.
         """
         dataset = self.get_object(pk)
-        if (
-            dataset.owner.id == request.user.id
-            or dataset.data_preparation_mlcube.owner.id == request.user.id
+        prep_mlcube = dataset.data_preparation_mlcube
+        if dataset.owner.id == request.user.id or (
+            prep_mlcube is not None and prep_mlcube.owner.id == request.user.id
         ):
             serializer = DatasetFullSerializer(dataset)
         else:

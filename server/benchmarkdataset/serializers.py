@@ -39,6 +39,11 @@ class BenchmarkDatasetListSerializer(serializers.ModelSerializer):
                 "Association requests can be made only on an operational dataset"
             )
 
+        if dataset_obj.is_public:
+            raise serializers.ValidationError(
+                "Public datasets cannot be associated with a benchmark"
+            )
+
         # dataset prep mlcube
         if dataset_obj.data_preparation_mlcube != benchmark.data_preparation_mlcube:
             raise serializers.ValidationError(

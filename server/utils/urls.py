@@ -12,6 +12,8 @@ urlpatterns = [
     path("models/", views.ModelList.as_view()),
     path("results/", views.ModelResultList.as_view()),
     path("training/", views.TrainingExperimentList.as_view()),
+    path("evaluation_experiments/", views.EvaluationExperimentList.as_view()),
+    path("experiment_results/", views.ExperimentResultList.as_view()),
     path("aggregators/", views.AggregatorList.as_view()),
     path("training/events/", views.TrainingEventList.as_view()),
     path("cas/", views.CAList.as_view()),

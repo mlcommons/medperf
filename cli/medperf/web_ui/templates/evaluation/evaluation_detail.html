@@ -1,0 +1,187 @@
+{# Evaluation experiment details page: details, running an evaluation (public dataset, model and metrics container) and the results. #}
+{% extends "detail_base.html" %}
+{% import 'macros/container_macros.html' as container_macros %}
+{% import 'macros/model_macros.html' as model_macros %}
+{% import 'macros/evaluation_macros.html' as evaluation_macros %}
+
+{% block title %}Evaluation Details{% endblock %}
+
+{% block detail_panel %}
+{% set evaluation_run_running = (task_running and request.app.state.task.name == "run_evaluation" and request.app.state.task.formData.get("entity_id") == entity.id|string) %}
+{% if evaluation_run_running %}
+{% set form_data = request.app.state.task.formData %}
+{% endif %}
+<div class="mb-8">
+    <div class="flex items-center mb-3">
+        <h1 class="text-5xl font-bold text-ink">{{ entity.name }}</h1>
+    </div>
+</div>
+
+<div class="bg-card dark:bg-card rounded-2xl p-8 shadow-lg border-2 border-border-brand dark:border-border mb-6 {% if not entity.is_valid %}invalid-card{% endif %}">
+    <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+        <h2 class="text-3xl font-bold text-ink flex items-center">
+            <i class="fas fa-info-circle mr-3"></i>Details
+        </h2>
+        <span class="px-4 py-1 rounded-full text-xs font-bold border-2 {% if entity.is_valid %}bg-success-muted text-brand-accent border-success{% else %}bg-danger-muted text-danger-fg border border-danger{% endif %}">{{ 'VALID' if entity.is_valid else 'INVALID' }}</span>
+    </div>
+
+    <div class="info-highlight rounded-xl p-6 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <p class="text-sm text-muted-fg mb-1 font-semibold">Evaluation ID</p>
+                <p class="text-xl font-bold text-ink">{{ entity.id }}</p>
+            </div>
+            <div>
+                <p class="text-sm text-muted-fg mb-1 font-semibold">Owner</p>
+                <p class="text-xl font-bold text-ink">
+                    <i class="fas fa-user text-brand-accent mr-2"></i>{% if is_owner %} You {% else %}{{ entity.owner }}{% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-6">
+        <p class="text-sm text-muted-fg mb-2 font-semibold">Description</p>
+        <p class="text-ink leading-relaxed text-lg">{{ entity.description }}</p>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t-2 border-border">
+        <div>
+            <p class="text-sm text-muted-fg mb-2 font-semibold">Created</p>
+            <span class="text-ink font-medium" data-date="{{ entity.created_at }}"></span>
+        </div>
+        <div>
+            <p class="text-sm text-muted-fg mb-2 font-semibold">Modified</p>
+            <span class="text-ink font-medium" data-date="{{ entity.modified_at }}"></span>
+        </div>
+    </div>
+</div>
+
+{% if is_owner %}
+<div class="bg-card dark:bg-card rounded-2xl p-8 shadow-lg border-2 border-border-brand dark:border-border mb-6">
+    <h2 class="text-3xl font-bold text-ink flex items-center mb-6">
+        <i class="fas fa-play-circle mr-3 text-brand-accent"></i>Run Evaluation
+    </h2>
+    <form id="run-evaluation-form" class="space-y-6" action="/evaluations/run" method="post" data-panel-title="Running evaluation" data-confirm-message="run this evaluation?">
+        <input type="hidden" name="entity_id" value="{{ entity.id }}">
+        <div>
+            <label for="dataset-id" class="block text-secondary font-semibold mb-2">Public Dataset</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                {% set entity_type = "public-dataset" %}
+                {% set container_type = none %}
+                {% set input_name = "dataset_id" %}
+                {% set input_id = "dataset-id" %}
+                {% set placeholder = "Select a public dataset" %}
+                {% set mine_only = false %}
+                {% set required = true %}
+                {% set extra_class = "flex-1 min-w-0" %}
+                {% set selected_value = form_data.get('dataset_id', '') if evaluation_run_running else '' %}
+                {% set disabled = task_running %}
+                {% include "partials/searchable_select.html" %}
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.EvaluationExperiment.data_uid }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div>
+            <label for="model-id" class="block text-secondary font-semibold mb-2">Model</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                {% set entity_type = "model" %}
+                {% set container_type = none %}
+                {% set input_name = "model_id" %}
+                {% set input_id = "model-id" %}
+                {% set placeholder = "Select a model" %}
+                {% set mine_only = false %}
+                {% set required = true %}
+                {% set extra_class = "flex-1 min-w-0" %}
+                {% set selected_value = form_data.get('model_id', '') if evaluation_run_running else '' %}
+                {% set disabled = task_running %}
+                {% include "partials/searchable_select.html" %}
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.EvaluationExperiment.model_uid }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div>
+            <label for="evaluator-id" class="block text-secondary font-semibold mb-2">Metrics Container</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                {% set entity_type = "container" %}
+                {% set container_type = "metrics-container" %}
+                {% set input_name = "evaluator_id" %}
+                {% set input_id = "evaluator-id" %}
+                {% set placeholder = "Select a metrics container" %}
+                {% set mine_only = false %}
+                {% set required = true %}
+                {% set extra_class = "flex-1 min-w-0" %}
+                {% set selected_value = form_data.get('evaluator_id', '') if evaluation_run_running else '' %}
+                {% set disabled = task_running %}
+                {% include "partials/searchable_select.html" %}
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.EvaluationExperiment.evaluator_container }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div>
+            <button id="run-evaluation-btn" type="submit" class="btn btn-primary disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed" disabled><i class="fas fa-play mr-2"></i>Run</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="bg-card dark:bg-card rounded-2xl p-8 shadow-lg border-2 border-border-brand dark:border-border mb-6">
+    <h2 class="text-3xl font-bold text-ink flex items-center flex-wrap gap-2 mb-6">
+        <i class="fas fa-chart-bar mr-1"></i>Results
+        <span class="px-4 py-1 rounded-full text-sm font-bold text-brand-accent border-2 border-success bg-success-muted">{{ results|length }}</span>
+    </h2>
+    {% if results %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left" data-testid="evaluation-results-table">
+            <thead class="text-muted-fg border-b-2 border-border">
+                <tr>
+                    <th class="py-3 pr-4 font-semibold">ID</th>
+                    <th class="py-3 pr-4 font-semibold">Dataset</th>
+                    <th class="py-3 pr-4 font-semibold">Model</th>
+                    <th class="py-3 pr-4 font-semibold">Metrics Container</th>
+                    <th class="py-3 pr-4 font-semibold">Status</th>
+                    <th class="py-3 pr-4 font-semibold">Created</th>
+                    <th class="py-3 font-semibold">Results</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for result in results %}
+                <tr class="border-b border-border align-middle">
+                    <td class="py-3 pr-4 text-ink font-semibold">{{ result.id }}</td>
+                    <td class="py-3 pr-4"><a href="/datasets/ui/display/{{ result.dataset }}" class="text-brand-accent hover:underline font-semibold">{{ datasets[result.dataset].name }}</a></td>
+                    <td class="py-3 pr-4">{{ model_macros.model_link(models[result.model]) }}</td>
+                    <td class="py-3 pr-4">{{ container_macros.container_link(evaluators[result.data_evaluator_mlcube]) }}</td>
+                    <td class="py-3 pr-4">{{ evaluation_macros.result_status(result) }}</td>
+                    <td class="py-3 pr-4 text-ink" data-date="{{ result.created_at }}"></td>
+                    <td class="py-3">
+                        {% if result.results %}
+                        <button type="button" class="btn btn-sm btn-primary btn-compact view-result-btn" id="show-{{ result.id }}" data-result='{{ result.results|tojson }}'>View</button>
+                        {% else %}
+                        <span class="text-muted-fg">Not available</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted-fg" data-testid="no-evaluation-results-msg">No evaluations have been run yet.</p>
+    {% endif %}
+</div>
+
+{% include "partials/panel_container.html" %}
+{% include "partials/text_content_container.html" %}
+{% include "partials/yaml_container.html" %}
+{% include "partials/prompt_container.html" %}
+{% endblock detail_panel %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='js/searchable_select.js') }}"></script>
+<script src="{{ url_for('static', path='js/event_handler.js') }}"></script>
+<script src="{{ url_for('static', path='js/results/results_utils.js') }}"></script>
+<script src="{{ url_for('static', path='js/evaluations/evaluation_detail.js') }}"></script>
+{% if evaluation_run_running %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        resumeRunningTask("#run-evaluation-form");
+    });
+</script>
+{% endif %}
+{% endblock extra_js %}

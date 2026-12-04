@@ -117,6 +117,18 @@ def __apply_cc_migrations(config_p: ConfigManager):
             config_p.storage[folder] = config_p.storage["benchmarks_folder"]
 
 
+def __apply_evaluation_experiments_migrations(config_p: ConfigManager):
+
+    for folder in [
+        "evaluation_experiments_folder",
+        "experiment_results_folder",
+    ]:
+        if folder not in config_p.storage:
+            # Assuming for now all folders are always moved together
+            # I used here "benchmarks_folder" arbitrarily
+            config_p.storage[folder] = config_p.storage["benchmarks_folder"]
+
+
 def apply_configuration_migrations():
     if not os.path.exists(config.config_path):
         return
@@ -128,5 +140,6 @@ def apply_configuration_migrations():
     __apply_results_to_executions_migrations(config_p)
     __apply_trusted_ca_migrations(config_p)
     __apply_cc_migrations(config_p)
+    __apply_evaluation_experiments_migrations(config_p)
 
     write_config(config_p)

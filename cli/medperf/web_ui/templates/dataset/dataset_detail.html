@@ -16,7 +16,7 @@
         <div class="flex items-center mb-3">
             <h1 class="text-5xl font-bold text-ink">{{ dataset.name }}</h1>
         </div>
-        <form action="/datasets/export/ui" method="POST" id="redirect-export-form" class="{% if not is_owner %}hidden{% endif %}">
+        <form action="/datasets/export/ui" method="POST" id="redirect-export-form" class="{% if not is_owner or dataset.is_public %}hidden{% endif %}">
             <input type="hidden" name="entity_id" value="{{ dataset.id }}">
             <input class="btn btn-primary cursor-pointer" type="submit" name="submit" value="Export Dataset">
         </form>
@@ -31,6 +31,9 @@
         <div class="flex flex-wrap gap-2">
             <span class="px-4 py-1 rounded-full text-xs font-bold border-2 {% if dataset_is_operational %}bg-success-muted text-brand-accent border-success{% else %}bg-warning-muted text-warning-fg border border-warning{% endif %}">{% if dataset.state == 'OPERATION' %}OPERATIONAL{% else %}{{ dataset.state }}{% endif %}</span>
             <span class="px-4 py-1 rounded-full text-xs font-bold border-2 {% if dataset.is_valid %}bg-success-muted text-brand-accent border-success{% else %}bg-danger-muted text-danger-fg border border-danger{% endif %}">{% if dataset.is_valid %}VALID{% else %}INVALID{% endif %}</span>
+            {% if dataset.is_public %}
+            <span class="px-4 py-1 rounded-full text-xs font-bold border-2 bg-info-muted text-info-fg border-info">PUBLIC</span>
+            {% endif %}
         </div>
     </div>
     <div class="info-highlight rounded-xl p-6 mb-6">
@@ -56,10 +59,21 @@
         <p class="text-sm text-muted-fg mb-2 font-semibold">Location</p>
         <p class="text-ink">{{ dataset.location }}</p>
     </div>
+    {% if dataset.is_public %}
+    <div class="mb-6">
+        <p class="text-sm text-muted-fg mb-2 font-semibold">Dataset Tarball</p>
+        <a href="{{ dataset.tarball_url }}" class="text-brand-accent hover:underline font-semibold break-all" target="_blank" rel="noopener">{{ dataset.tarball_url }}</a>
+    </div>
+    <div class="mb-6">
+        <p class="text-sm text-muted-fg mb-2 font-semibold">Tarball Hash</p>
+        <p class="text-ink break-all">{{ dataset.tarball_hash }}</p>
+    </div>
+    {% else %}
     <div class="mb-6">
         <p class="text-sm text-muted-fg mb-2 font-semibold">Data Preparation Container</p>
         {{ container_macros.container_link(prep_cube) }}
     </div>
+    {% endif %}
     {% if dataset.generated_metadata %}
     <div class="mb-6">
         <p class="text-sm text-muted-fg mb-2 font-semibold">Statistics</p>
@@ -73,8 +87,13 @@
     </div>
     {% endif %}
     <div class="mb-6">
+        {% if dataset.is_public %}
+        <p class="text-sm text-muted-fg mb-2 font-semibold">Downloaded Locally</p>
+        <p class="text-ink">{{ dataset.is_ready() }}</p>
+        {% else %}
         <p class="text-sm text-muted-fg mb-2 font-semibold">Is Prepared</p>
         <p class="text-ink">{{ dataset_is_prepared }}</p>
+        {% endif %}
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t-2 border-border">
         <div>
@@ -88,7 +107,7 @@
     </div>
 </div>
 
-{% if is_owner %}
+{% if is_owner and not dataset.is_public %}
 <div class="bg-card dark:bg-card rounded-2xl shadow-lg border-2 border-border-brand dark:border-border mb-6 overflow-visible">
     <div class="px-4 py-3 border-b border-border bg-muted">
         <h3 class="mb-0 text-ink font-bold">Actions</h3>
@@ -250,7 +269,7 @@
 </div>
 {% endif %}
 
-{% if is_owner and ui_mode == request.app.state.EVALUATION_MODE %}
+{% if is_owner and not dataset.is_public and ui_mode == request.app.state.EVALUATION_MODE %}
 <div class="w-full bg-card dark:bg-card rounded-2xl shadow-lg border-2 border-border-brand dark:border-border mb-6 overflow-hidden" data-testid="benchmark-associations">
     <div class="px-4 py-3 border-b border-border bg-muted">
         <h3 class="mb-0 text-ink font-bold">Associated benchmarks</h3>
@@ -391,7 +410,7 @@
 	{% endif %}
 {% endfor %}
 
-{% if is_owner and ui_mode == request.app.state.TRAINING_MODE %}
+{% if is_owner and not dataset.is_public and ui_mode == request.app.state.TRAINING_MODE %}
 <div class="w-full bg-card dark:bg-card rounded-2xl shadow-lg border-2 border-border-brand dark:border-border mb-6 overflow-hidden">
     <div class="px-4 py-3 border-b border-border bg-muted">
         <h3 class="mb-0 text-ink font-bold">Associated training experiments</h3>

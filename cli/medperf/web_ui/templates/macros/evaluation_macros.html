@@ -1,0 +1,36 @@
+{# Macros rendering evaluation experiments (listing cards) and their results. #}
+{% macro evaluation_card(experiment) %}
+<div class="bg-card dark:bg-card medperf-card dark:border-brand-accent/50 rounded-xl p-6 shadow-lg hover:shadow-xl transition-all border border-transparent dark:border-border {% if not experiment.is_valid %}invalid-card{% endif %} flex flex-col h-full">
+    <div class="flex items-start justify-between mb-4">
+        <div class="flex-1 min-w-0">
+            <div class="flex items-center mb-2">
+                <i class="fas fa-vial text-brand-accent mr-2 flex-shrink-0"></i>
+                <h3 class="text-xl font-bold text-ink truncate">
+                    <a href="/evaluations/ui/display/{{ experiment.id }}" class="hover:text-brand-accent transition-colors" data-testid="eval-name">{{ experiment.name }}</a>
+                </h3>
+            </div>
+            <p class="text-sm text-muted-fg" data-testid="eval-id">ID: {{ experiment.id }}</p>
+        </div>
+    </div>
+    <p class="text-secondary mb-3 line-clamp-2 flex-1" data-testid="eval-description"><strong>Description:</strong> {{ experiment.description }}</p>
+    <div class="flex items-center justify-between pt-4 mt-auto border-t-2 border-border">
+        <div class="flex items-center space-x-2">
+            <i class="fas {% if experiment.is_valid %}fa-check-circle text-brand-accent{% else %}fa-times-circle text-danger{% endif %}"></i>
+            <span class="text-sm font-medium text-secondary" data-testid="eval-is-valid">{{ 'Valid' if experiment.is_valid else 'Invalid' }}</span>
+        </div>
+        <span class="text-xs text-muted-fg" data-testid="eval-created-at" data-date="{{ experiment.created_at }}" data-date-format="timeago"></span>
+    </div>
+</div>
+{% endmacro %}
+
+{# Status of a result: finalized, or the status of its last running step. #}
+{% macro result_status(result) %}
+{% if result.finalized %}
+<span class="px-3 py-1 rounded-full text-xs font-bold bg-success-muted text-brand-accent">FINISHED</span>
+{% else %}
+{% set eval_status = (result.evaluation_report or {}).get("execution_status") %}
+{% set model_status = (result.model_report or {}).get("execution_status") %}
+{% set status = eval_status if eval_status and eval_status != "pending" else model_status %}
+<span class="px-3 py-1 rounded-full text-xs font-bold {% if status in ['failed', 'interrupted'] %}bg-danger-muted text-danger-fg{% else %}bg-warning-muted text-warning-fg{% endif %}">{{ (status or "pending") | upper }}</span>
+{% endif %}
+{% endmacro %}

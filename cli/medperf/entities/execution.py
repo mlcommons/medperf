@@ -39,6 +39,10 @@ class Execution(Entity):
     def get_comms_uploader():
         return config.comms.upload_execution
 
+    @staticmethod
+    def get_comms_updater():
+        return config.comms.update_execution
+
     @handle_validation_error
     def __init__(self, **kwargs):
         """Creates a new execution instance"""
@@ -62,6 +66,10 @@ class Execution(Entity):
     def _set_helper_attributes(self):
         self.results_path = os.path.join(self.path, config.results_filename)
         self.local_outputs_path = os.path.join(self.path, config.local_metrics_outputs)
+        self.predictions_path = os.path.join(config.predictions_folder, str(self.id))
+        self.script_results_path = os.path.join(
+            config.script_result_folder, str(self.id)
+        )
 
     @property
     def local_id(self):

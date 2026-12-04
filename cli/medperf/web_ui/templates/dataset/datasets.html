@@ -18,6 +18,11 @@
                 <a class="btn btn-cta shadow-lg hover:shadow-xl" href="/datasets/register/ui" data-testid="reg-dset-btn">
                     <i class="fas fa-plus mr-2"></i>Register a New Dataset
                 </a>
+                {% if ui_mode == request.app.state.EVALUATION_MODE %}
+                <a class="btn btn-secondary shadow-lg" href="/datasets/register_public/ui" data-testid="reg-public-dset-btn">
+                    <i class="fas fa-globe mr-2"></i>Register a Public Dataset
+                </a>
+                {% endif %}
                 <a class="btn btn-secondary shadow-lg" href="/datasets/import/ui" data-testid="import-dset-btn">
                     <i class="fas fa-file-import mr-2"></i>Import Dataset
                 </a>

@@ -77,9 +77,7 @@ class ContainerExecution:
     def __setup_predictions_path(self):
         if self.execution is not None and self.execution.id is not None:
             timestamp = str(time()).replace(".", "_")
-            preds_path = os.path.join(
-                config.predictions_folder, str(self.execution.id), timestamp
-            )
+            preds_path = os.path.join(self.execution.predictions_path, timestamp)
         else:
             # for compatibility test execution flows
             model_uid = self.model.local_id
@@ -192,7 +190,7 @@ class ContainerExecution:
         execution_id = self.execution.id
         body = {field: {"execution_status": status}}
         try:
-            config.comms.update_execution(execution_id, body)
+            self.execution.get_comms_updater()(execution_id, body)
         except CommunicationError as e:
             logging.error(str(e))
             return

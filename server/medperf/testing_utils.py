@@ -101,6 +101,66 @@ def mock_dataset(data_preparation_mlcube, **kwargs):
     return data
 
 
+def mock_public_dataset(**kwargs):
+    data = mock_dataset(
+        data_preparation_mlcube=None,
+        submitted_as_prepared=True,
+        report={},
+    )
+    data.update(
+        {
+            "is_public": True,
+            "tarball_url": "https://test.test/public_dataset.tar.gz",
+            "tarball_hash": "string",
+        }
+    )
+
+    for key, val in kwargs.items():
+        if key not in data:
+            raise ValueError(f"Invalid argument: {key}")
+        data[key] = val
+
+    return data
+
+
+def mock_evaluation_experiment(**kwargs):
+    data = {
+        "name": "evaluation_experiment",
+        "description": "evaluation-experiment-sample",
+        "is_valid": True,
+        "metadata": {"key": "value"},
+        "user_metadata": {"key2": "value2"},
+    }
+
+    for key, val in kwargs.items():
+        if key not in data:
+            raise ValueError(f"Invalid argument: {key}")
+        data[key] = val
+
+    return data
+
+
+def mock_experiment_result(
+    evaluation_experiment, dataset, model, data_evaluator_mlcube, **kwargs
+):
+    data = {
+        "name": "experiment_result",
+        "evaluation_experiment": evaluation_experiment,
+        "dataset": dataset,
+        "model": model,
+        "data_evaluator_mlcube": data_evaluator_mlcube,
+        "metadata": {"key": "value"},
+        "user_metadata": {"key2": "value2"},
+    }
+
+    for key, val in kwargs.items():
+        if key not in data:
+            raise ValueError(f"Invalid argument: {key}")
+        data[key] = val
+
+    return data
+
+
 def mock_benchmark(
     data_preparation_mlcube,
     reference_model,

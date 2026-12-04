@@ -12,6 +12,49 @@ class DatasetFullSerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = ["owner", "state"]
 
+    def _validate_public_dataset(self, data):
+        if not data.get("tarball_url") or not data.get("tarball_hash"):
+            raise serializers.ValidationError(
+                "A public dataset must have a tarball URL and hash"
+            )
+        if data.get("data_preparation_mlcube") is not None:
+            raise serializers.ValidationError(
+                "A public dataset cannot have a data preparation container"
+            )
+        if not data.get("submitted_as_prepared"):
+            raise serializers.ValidationError(
+                "A public dataset must be submitted as prepared"
+            )
+        # NOTE: public datasets are created as operational. This is checked
+        #       explicitely for the same reason as in DatasetDetailSerializer
+        if Dataset.objects.filter(
+            state="OPERATION", generated_uid=data["generated_uid"]
+        ).exists():
+            raise serializers.ValidationError(
+                "An Operational dataset with the same "
+                "generated UID already exists"
+            )
+
+    def validate(self, data):
+        if data.get("is_public", False):
+            self._validate_public_dataset(data)
+        else:
+            if data.get("data_preparation_mlcube") is None:
+                raise serializers.ValidationError(
+                    "A data preparation container must be provided"
+                )
+            if data.get("tarball_url") or data.get("tarball_hash"):
+                raise serializers.ValidationError(
+                    "Only public datasets can have a tarball URL and hash"
+                )
+        return data
+
+    def create(self, validated_data):
+        if validated_data.get("is_public", False):
+            # public datasets have no preparation step
+            validated_data["state"] = "OPERATION"
+        return super().create(validated_data)
+
 
 class DatasetPublicSerializer(serializers.ModelSerializer):
     """A restrictive serializer"""
@@ -27,7 +70,7 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Dataset
         fields = "__all__"
-        read_only_fields = ["owner"]
+        read_only_fields = ["owner", "is_public", "tarball_url", "tarball_hash"]
 
     def _validate_guid(self, data):
         # NOTE: this is checking the uniqueness of generated_uid across
@@ -69,6 +112,14 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         "User cannot update non editable fields in Operation mode"
                     )
+        if (
+            "data_preparation_mlcube" in data
+            and data["data_preparation_mlcube"] is None
+            and not self.instance.is_public
+        ):
+            raise serializers.ValidationError(
+                "A data preparation container must be provided"
+            )
         self._validate_guid(data)
 
         return data

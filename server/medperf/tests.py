@@ -9,6 +9,9 @@ from .testing_utils import (
     create_user,
     mock_benchmark,
     mock_dataset,
+    mock_public_dataset,
+    mock_evaluation_experiment,
+    mock_experiment_result,
     mock_mlcube,
     mock_result,
     mock_dataset_association,
@@ -57,6 +60,9 @@ class MedPerfTest(TestCase):
         self.client = APIClient()
         self.mock_benchmark = mock_benchmark
         self.mock_dataset = mock_dataset
+        self.mock_public_dataset = mock_public_dataset
+        self.mock_evaluation_experiment = mock_evaluation_experiment
+        self.mock_experiment_result = mock_experiment_result
         self.mock_mlcube = mock_mlcube
         self.mock_result = mock_result
         self.mock_dataset_association = mock_dataset_association

@@ -7,6 +7,7 @@ from medperf.entities.dataset import Dataset
 from medperf.commands.list import EntityList
 from medperf.commands.view import EntityView
 from medperf.commands.dataset.submit import DataCreation
+from medperf.commands.dataset.submit_public import PublicDataCreation
 from medperf.commands.dataset.prepare import DataPreparation
 from medperf.commands.dataset.set_operational import DatasetSetOperational
 from medperf.commands.dataset.associate import AssociateDataset
@@ -106,6 +107,29 @@ def submit(
         location=location,
         approved=approval,
         submit_as_prepared=submit_as_prepared,
+    )
+    ui.print("✅ Done!")
+
+
+@app.command("submit_public")
+@clean_except
+def submit_public(
+    url: str = typer.Option(..., "--url", "-u", help=help_texts.Dataset.public_url),
+    name: str = typer.Option(..., "--name", help=help_texts.Dataset.name),
+    description: str = typer.Option(
+        "", "--description", help=help_texts.Dataset.description
+    ),
+    location: str = typer.Option("", "--location", help=help_texts.Dataset.location),
+    approval: bool = typer.Option(False, "-y", help=help_texts.Common.approval),
+):
+    """Submits a public Dataset, downloadable from a URL, to the backend"""
+    ui = config.ui
+    PublicDataCreation.run(
+        url,
+        name,
+        description=description,
+        location=location,
+        approved=approval,
     )
     ui.print("✅ Done!")
 
