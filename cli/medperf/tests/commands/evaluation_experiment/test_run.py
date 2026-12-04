@@ -25,11 +25,12 @@ def public_dataset(**kwargs):
     return TestDataset(**defaults)
 
 
-def mock_model(requires_cc=False, owner=OTHER_USER_ID):
+def mock_model(requires_cc=False, owner=OTHER_USER_ID, encrypted=False):
     model = MagicMock()
     model.name = "model"
     model.owner = owner
     model.requires_cc.return_value = requires_cc
+    model.is_encrypted.return_value = encrypted
     return model
 
 
@@ -41,6 +42,7 @@ def execution(mocker, comms, ui):
     execution.dataset = public_dataset()
     execution.model = mock_model()
     execution.evaluator = TestCube(id=3)
+    mocker.patch.object(execution.evaluator, "is_encrypted", return_value=False)
     return execution
 
 
@@ -86,6 +88,47 @@ def test_validate_fails_for_cc_models_of_other_users(execution, owner):
     else:
         with pytest.raises(InvalidArgumentError):
             execution.validate()
+
+
+@pytest.mark.parametrize("owner", [USER_ID, OTHER_USER_ID])
+def test_validate_fails_for_encrypted_models(execution, owner):
+    # Arrange
+    execution.model = mock_model(owner=owner, encrypted=True)
+
+    # Act & Assert
+    with pytest.raises(InvalidArgumentError):
+        execution.validate()
+
+
+def test_validate_fails_for_encrypted_metrics_containers(mocker, execution):
+    # Arrange
+    mocker.patch.object(execution.evaluator, "is_encrypted", return_value=True)
+
+    # Act & Assert
+    with pytest.raises(InvalidArgumentError):
+        execution.validate()
+
+
+def test_validate_runs_before_downloading_anything(mocker, execution):
+    # Arrange
+    execution.experiment = EvaluationExperiment(id=1, name="exp", owner=OTHER_USER_ID)
+
+    def prepare(self):
+        self.__dict__.update(execution.__dict__)
+
+    mocker.patch.object(EvaluationExperimentExecution, "prepare", prepare)
+    evaluator_spy = mocker.patch.object(
+        EvaluationExperimentExecution, "download_evaluator"
+    )
+    data_spy = mocker.patch.object(EvaluationExperimentExecution, "download_data")
+
+    # Act
+    with pytest.raises(InvalidArgumentError):
+        EvaluationExperimentExecution.run(1, 1, 1, 3)
+
+    # Assert
+    evaluator_spy.assert_not_called()
+    data_spy.assert_not_called()
 
 
 def test_create_result_uploads_result_with_selected_components(mocker, execution, fs):

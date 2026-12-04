@@ -86,6 +86,18 @@ class EvaluationExperimentExecution:
                 " in evaluation experiments yet."
             )
 
+        # Decryption keys are only shared through benchmark associations
+        if self.model.is_encrypted():
+            raise InvalidArgumentError(
+                "Encrypted models are not supported in evaluation experiments yet."
+            )
+
+        if self.evaluator.is_encrypted():
+            raise InvalidArgumentError(
+                "Encrypted metrics containers are not supported"
+                " in evaluation experiments yet."
+            )
+
     def download_evaluator(self):
         self.ui.text = f"Retrieving Metrics container '{self.evaluator.name}'"
         self.evaluator.download_run_files()
