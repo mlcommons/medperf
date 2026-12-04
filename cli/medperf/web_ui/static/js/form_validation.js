@@ -25,13 +25,13 @@ var invalidFieldsByButton = {};
 
 /**
  * Return the element the user sees for a field. Searchable selects keep their
- * value in a hidden input, so their visible search box is returned instead.
+ * value in a hidden input, so their select button is returned instead.
  */
 function getVisibleField(field) {
     if (field.type === "hidden") {
         var searchable = field.closest(".searchable-select");
-        var query = searchable && searchable.querySelector(".searchable-select-query");
-        if (query) return query;
+        var trigger = searchable && searchable.querySelector(".searchable-select-trigger");
+        if (trigger) return trigger;
     }
     return field;
 }
@@ -62,6 +62,15 @@ function trackFieldTouched(field, submitBtn) {
         visible.dataset.touched = "true";
         renderFormProblems(submitBtn, formProblemsByButton[submitBtn.id] || []);
     };
+    var searchable = field.closest(".searchable-select");
+    if (searchable) {
+        // Opening a searchable select moves the focus to its filter box: the
+        // field is touched only once the focus leaves the whole select.
+        searchable.addEventListener("focusout", function (e) {
+            if (!searchable.contains(e.relatedTarget)) markTouched();
+        });
+        return;
+    }
     visible.addEventListener("blur", markTouched);
     visible.addEventListener("change", markTouched);
 }

@@ -4,7 +4,7 @@
     data-entity-type="{{ entity_type }}"
     data-input-name="{{ input_name }}"
     data-input-id="{{ input_id }}"
-    data-placeholder="{{ placeholder | default('Search to select…', true) }}"
+    data-placeholder="{{ placeholder | default('Select…', true) }}"
     data-mine-only="{{ 'true' if mine_only else 'false' }}"
     {% if container_type %}data-container-type="{{ container_type }}"{% endif %}
     {% if allowed_ids %}data-allowed-ids="{{ allowed_ids }}"{% endif %}
@@ -15,36 +15,55 @@
     {% if extra_class %}data-extra-class="{{ extra_class }}"{% endif %}
 >
     <input type="hidden" id="{{ input_id }}" {% if input_name %}name="{{ input_name }}"{% endif %} value="{{ selected_value | default('', true) }}">
-    <div class="searchable-select-control relative">
-        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-muted-fg" aria-hidden="true">
-            <i class="fas fa-search text-sm"></i>
-        </span>
-        <input
-            type="text"
-            class="searchable-select-query w-full px-4 py-3 pl-9 pr-10 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent"
-            placeholder="{{ placeholder | default('Search to select…', true) }}"
-            value="{{ selected_label | default('', true) }}"
-            autocomplete="off"
-            role="combobox"
-            aria-expanded="false"
-            aria-controls="{{ input_id }}-listbox"
-            aria-autocomplete="list"
-            {% if disabled %}disabled{% endif %}
-        >
+    <div class="relative">
         <button
             type="button"
-            class="searchable-select-clear absolute inset-y-0 right-0 flex items-center pr-3 text-muted-fg hover:text-ink {% if not selected_value %}hidden{% endif %}"
+            class="searchable-select-trigger w-full flex items-center gap-2 px-4 py-3 pr-16 rounded-xl border-2 border-border-strong dark:border-border bg-card dark:bg-card-muted text-left focus:outline-none focus:border-brand-accent"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="{{ input_id }}-panel"
+            {% if disabled %}disabled{% endif %}
+        >
+            <span class="searchable-select-value truncate {% if not selected_label %}text-muted-fg{% else %}text-ink{% endif %}">{{ selected_label or placeholder | default('Select…', true) }}</span>
+        </button>
+        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-muted-fg" aria-hidden="true">
+            <i class="searchable-select-chevron fas fa-chevron-down text-xs"></i>
+        </span>
+        <button
+            type="button"
+            class="searchable-select-clear absolute inset-y-0 right-8 flex items-center px-2 text-muted-fg hover:text-ink {% if not selected_value %}hidden{% endif %}"
             aria-label="Clear selection"
-            tabindex="-1"
+            title="Clear selection"
             {% if disabled %}disabled{% endif %}
         >
             <i class="fas fa-times"></i>
         </button>
     </div>
-    <ul
-        id="{{ input_id }}-listbox"
-        class="searchable-select-results absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-border bg-card dark:bg-card shadow-lg py-1 hidden"
-        role="listbox"
-    ></ul>
-    <p class="searchable-select-hint mt-1 text-xs text-muted-fg hidden"></p>
+    <div
+        id="{{ input_id }}-panel"
+        class="searchable-select-panel absolute left-0 right-0 z-30 mt-1 rounded-xl border border-border bg-card dark:bg-card shadow-lg hidden"
+    >
+        <div class="relative p-2 border-b border-border">
+            <span class="pointer-events-none absolute inset-y-0 left-2 flex items-center pl-3 text-muted-fg" aria-hidden="true">
+                <i class="fas fa-search text-sm"></i>
+            </span>
+            <input
+                type="text"
+                class="searchable-select-query w-full px-3 py-2 pl-9 rounded-lg border border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent text-sm"
+                placeholder="Type to filter…"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="{{ input_id }}-listbox"
+                aria-autocomplete="list"
+                aria-label="Filter options"
+            >
+        </div>
+        <ul
+            id="{{ input_id }}-listbox"
+            class="searchable-select-results max-h-72 overflow-y-auto py-1"
+            role="listbox"
+        ></ul>
+        <p class="searchable-select-status px-4 py-2 text-xs text-muted-fg border-t border-border hidden" aria-live="polite"></p>
+    </div>
 </div>

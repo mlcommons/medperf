@@ -256,7 +256,9 @@ class Dataset:
     view_mine = _view_mine("datasets", "dataset")
     # import
     import_uid = "Dataset UID to be imported"
-    import_input_path = "Path of the tar.gz file (dataset backup) to be imported"
+    import_input_path = (
+        "Path of the dataset backup file (<DATASET_ID>.gz) created by the export command"
+    )
     import_raw_path = (
         "New path where the raw data of the DEVELOPMENT dataset will be saved. "
         "The directory should be empty or not exist"
@@ -264,7 +266,7 @@ class Dataset:
     # export
     export_uid = "Dataset UID to be exported"
     export_output_path = (
-        "Path of the folder that will contain the tar.gz dataset backup"
+        "Path of the folder where the dataset backup file (<DATASET_ID>.gz) will be created"
     )
 
 
@@ -610,8 +612,7 @@ class WebUIPlaceholders:
     dataset_data_path = "/home/user/data_folder/"
     dataset_labels_path = "/home/user/labels_folder/"
     dataset_export_output_path = "/home/user/output_folder/"
-    dataset_import_uid = "Exported dataset ID, e.g. 1"
-    dataset_import_input_path = "/home/user/1.tar.gz"
+    dataset_import_input_path = "/home/user/1.gz"
     dataset_import_raw_path = "/home/user/new_raw_data_folder_for_DEVELOPMENT_datasets/"
     # containers
     container_name = "Example Container"

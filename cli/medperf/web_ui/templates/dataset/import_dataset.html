@@ -1,4 +1,4 @@
-{# Dataset import form (from a tar.gz backup). #}
+{# Dataset import form (from a .gz backup made by the export). #}
 {% extends "base.html" %}
 {% import "macros/modal_macros.html" as modal_macros %}
 
@@ -12,11 +12,20 @@
 <div class="container mx-auto px-4 py-8 max-w-3xl">
     <h1 class="text-3xl font-bold text-ink text-center mb-8">Import Dataset</h1>
 
-    <form id="dataset-import-form" class="space-y-6" action="/dataset/ui/import" method="post" data-panel-title="Importing dataset" data-confirm-message="import this dataset?">
+    <form id="dataset-import-form" class="space-y-6" action="/datasets/import" method="post" data-panel-title="Importing dataset" data-confirm-message="import this dataset?">
         <div>
-            <label for="dataset-id" class="block text-secondary font-semibold mb-2">Dataset UID</label>
+            <label for="dataset-id" class="block text-secondary font-semibold mb-2">Dataset</label>
             <div class="flex flex-wrap items-stretch gap-2">
-                <input type="number" id="dataset-id" name="dataset_id" class="flex-1 min-w-0 px-4 py-3 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent" placeholder="{{ help_texts.WebUIPlaceholders.dataset_import_uid }}" {% if task_running %}disabled{% endif %} {% if dataset_import_running %}value="{{ form_data.get('dataset_id', '') }}"{% endif %}>
+                {% set entity_type = "dataset" %}
+                {% set input_name = "entity_id" %}
+                {% set input_id = "dataset-id" %}
+                {% set placeholder = "Select one of your datasets" %}
+                {% set mine_only = true %}
+                {% set required = true %}
+                {% set extra_class = "flex-1 min-w-0" %}
+                {% set selected_value = form_data.get('entity_id', '') if dataset_import_running else '' %}
+                {% set disabled = task_running %}
+                {% include "partials/searchable_select.html" %}
                 <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.Dataset.import_uid }}"><i class="fas fa-info-circle text-lg"></i></span>
             </div>
         </div>
@@ -28,15 +37,9 @@
                 <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.Dataset.import_input_path }}"><i class="fas fa-info-circle text-lg"></i></span>
             </div>
         </div>
-        <div>
-            <h4 class="text-secondary font-semibold mb-2">Development/Operational Dataset?</h4>
-            <div class="flex flex-wrap gap-4">
-                <label class="inline-flex items-center gap-2 cursor-pointer text-ink"><input type="radio" name="dataset_type" id="development" value="development" class="rounded-full border-border-strong text-brand focus:ring-brand-accent dark:border-border accent-brand"> Development</label>
-                <label class="inline-flex items-center gap-2 cursor-pointer text-ink"><input type="radio" name="dataset_type" id="operational" value="operational" class="rounded-full border-border-strong text-brand focus:ring-brand-accent dark:border-border accent-brand"> Operational</label>
-            </div>
-        </div>
         <div id="raw-data-group" class="hidden">
             <label for="raw-path" class="block text-secondary font-semibold mb-2">Raw Dataset Path</label>
+            <p class="text-sm text-muted-fg mb-2">This dataset is in development, so its raw data is in the backup too. Choose where to put it.</p>
             <div class="flex flex-wrap items-stretch gap-2">
                 <input type="text" id="raw-path" name="raw_dataset_path" class="flex-1 min-w-0 px-4 py-3 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent" placeholder="{{ help_texts.WebUIPlaceholders.dataset_import_raw_path }}" {% if task_running %}disabled{% endif %} {% if dataset_import_running %}value="{{ form_data.get('raw_dataset_path', '') }}"{% endif %}>
                 <button type="button" class="btn btn-sm btn-secondary" id="browse-raw-btn" {% if task_running %}disabled{% endif %}>Browse</button>
@@ -57,13 +60,14 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='js/searchable_select.js') }}"></script>
 <script src="{{ url_for('static', path='js/event_handler.js') }}"></script>
 <script src="{{ url_for('static', path='js/datasets/dataset_import.js') }}"></script>
 <script src="{{ url_for('static', path='js/folder_browsing.js') }}"></script>
-{% if task_running and request.app.state.task.name == "import_dataset" and request.app.state.task.formData.get("dataset_id", "") == dataset.id|string %}
+{% if task_running and request.app.state.task.name == "import_dataset" %}
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        resumeRunningTask("#import-dataset-form");
+        resumeRunningTask("#dataset-import-form");
     });
 </script>
 {% endif %}

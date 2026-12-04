@@ -55,9 +55,11 @@ class BasePage:
             By.XPATH,
             "./ancestor::div[contains(@class,'searchable-select')]",
         )
+        trigger = select.find_element(By.CSS_SELECTOR, ".searchable-select-trigger")
+        self.ensure_element_ready(trigger)
+        trigger.click()
         query = select.find_element(By.CSS_SELECTOR, ".searchable-select-query")
-        self.ensure_element_ready(query)
-        query.click()
+        self.wait_for_visibility_element(query)
         query.clear()
         query.send_keys(entity_name)
 

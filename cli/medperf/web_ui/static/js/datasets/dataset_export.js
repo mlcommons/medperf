@@ -1,22 +1,8 @@
-/** Handle the export response. */
-function onDatasetExportSuccess(response) {
-    markAllStagesAsComplete();
-    if (response && response.status === "success") {
-        showReloadModal({ title: "Dataset Exported Successfully", seconds: 3, url: "/datasets/ui/display/" + response.dataset_id });
-    } else {
-        showErrorModal("Failed to Export Dataset", response);
-    }
-}
+/*
+ * Dataset export page.
+ */
 
-/** Export the dataset to the chosen folder. */
-function exportDataset(exportButton) {
-    addSpinner(exportButton);
-    var form = document.getElementById("dataset-export-form");
-    var formData = form ? new FormData(form) : new FormData();
-    disableElements("#dataset-export-form input, #dataset-export-form button");
-    ajaxRequest("/datasets/export", "POST", formData, onDatasetExportSuccess, "Error exporting dataset:");
-    streamEvents(logPanel, stagesList, currentStageElement);
-}
+var REDIRECT_BASE = "/datasets/ui/display/";
 
 /** Enable the Export button only when the form is valid, and show the user what is missing (see form_validation.js). */
 function checkExportFormValidity() {
@@ -28,10 +14,9 @@ function checkExportFormValidity() {
 
 /** Bind the export form and its folder picker. */
 function init() {
-    var btn = document.getElementById("export-dataset-btn");
-    if (btn) btn.addEventListener("click", function (e) { showConfirmModal(e.currentTarget, exportDataset, "export this dataset?"); });
     var form = document.getElementById("dataset-export-form");
-    if (form) form.querySelectorAll("input").forEach(function (el) {
+    form.addEventListener("submit", submitActionForm);
+    form.querySelectorAll("input").forEach(function (el) {
         el.addEventListener("change", checkExportFormValidity);
         el.addEventListener("keyup", checkExportFormValidity);
     });

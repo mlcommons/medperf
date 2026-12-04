@@ -199,24 +199,37 @@ def tar(filepath: str, folders_paths: List[str], folder_prefix: str = None) -> N
     tar_arc.close()
 
 
-def untar(filepath: str, remove: bool = True, extract_to: str = None) -> str:
+def untar(
+    filepath: str, remove: bool = True, extract_to: str = None, safe: bool = False
+) -> str:
     """Untars and optionally removes the tar.gz file
 
     Args:
         filepath (str): Path where the tar.gz file can be found.
         remove (bool): Whether to delete the tar.gz file. Defaults to True.
         extract_to (str): Where to extract the tar.gz file. Defaults to parent directory
+        safe (bool): Refuse archive members that would be written outside of the
+            extraction folder (absolute paths, "..", links pointing outside).
+            Fails on Python versions without tarfile extraction filters. Defaults to False.
 
     Returns:
         str: location where the untared files can be found.
     """
     logging.info(f"Uncompressing tar.gz at {filepath}")
     addpath = extract_to or str(Path(filepath).parent)
+    if safe and not hasattr(tarfile, "data_filter"):
+        raise ExecutionError(
+            "This Python version can't extract archives safely."
+            " Please upgrade Python (3.11.4 or newer)."
+        )
     try:
         tar = tarfile.open(filepath)
-        tar.extractall(addpath)
+        if safe:
+            tar.extractall(addpath, filter="data")
+        else:
+            tar.extractall(addpath)
         tar.close()
-    except tarfile.ReadError as e:
+    except tarfile.TarError as e:
         raise ExecutionError("Cannot extract tar.gz file, " + e.__str__())
 
     # OS Specific issue: Mac Creates superfluous files with tarfile library

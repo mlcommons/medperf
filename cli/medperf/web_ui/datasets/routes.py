@@ -454,6 +454,7 @@ def export_dataset(
     task.notify(
         success_message="Dataset successfully exported",
         failure_message="Failed to export dataset",
+        url=f"/datasets/ui/display/{entity_id}" if task.succeeded else "",
     )
     return task.response
 
@@ -479,7 +480,8 @@ def import_dataset(
     current_user: bool = Depends(check_user_api),
 ):
     with UITask(request, "import_dataset", response={"entity_id": entity_id}) as task:
-        ImportDataset.run(entity_id, input_path, raw_dataset_path)
+        # The raw data path is only sent for development datasets
+        ImportDataset.run(entity_id, input_path, raw_dataset_path or None)
     task.notify(
         success_message="Dataset successfully imported",
         failure_message="Failed to import dataset",

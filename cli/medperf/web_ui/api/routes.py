@@ -22,6 +22,7 @@ def entity_search(
     mine_only: bool = Query(False),
     container_type: Optional[str] = Query(None),
     limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
     selected_id: Optional[int] = Query(None),
     ids: Optional[str] = Query(
         None, description="Comma-separated entity IDs to restrict results"
@@ -41,6 +42,7 @@ def entity_search(
         mine_only=mine_only,
         container_type=container_type,
         limit=limit,
+        offset=offset,
         selected_id=selected_id,
         allowed_ids=allowed_ids,
     )
