@@ -229,6 +229,16 @@ def test_untar_safe_refuses_members_outside_extraction_folder(fs):
         utils.untar("/archive.gz", remove=False, extract_to="/extract", safe=True)
 
 
+def test_untar_safe_fails_without_extraction_filters(monkeypatch, fs):
+    # Arrange
+    monkeypatch.delattr(tarfile, "data_filter", raising=False)
+    fs.create_file("/archive.gz")
+
+    # Act & Assert
+    with pytest.raises(ExecutionError, match="upgrade Python"):
+        utils.untar("/archive.gz", remove=False, extract_to="/extract", safe=True)
+
+
 def test_approval_prompt_asks_for_user_input(mocker, ui):
     # Arrange
     spy = mocker.patch.object(ui, "prompt", return_value="y")

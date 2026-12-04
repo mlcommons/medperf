@@ -210,16 +210,21 @@ def untar(
         extract_to (str): Where to extract the tar.gz file. Defaults to parent directory
         safe (bool): Refuse archive members that would be written outside of the
             extraction folder (absolute paths, "..", links pointing outside).
-            Needs a Python version with tarfile extraction filters. Defaults to False.
+            Fails on Python versions without tarfile extraction filters. Defaults to False.
 
     Returns:
         str: location where the untared files can be found.
     """
     logging.info(f"Uncompressing tar.gz at {filepath}")
     addpath = extract_to or str(Path(filepath).parent)
+    if safe and not hasattr(tarfile, "data_filter"):
+        raise ExecutionError(
+            "This Python version can't extract archives safely."
+            " Please upgrade Python (3.11.4 or newer)."
+        )
     try:
         tar = tarfile.open(filepath)
-        if safe and hasattr(tarfile, "data_filter"):
+        if safe:
             tar.extractall(addpath, filter="data")
         else:
             tar.extractall(addpath)

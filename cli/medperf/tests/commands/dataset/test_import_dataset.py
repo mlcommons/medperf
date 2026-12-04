@@ -1,10 +1,12 @@
 import os
+import shutil
 from medperf import config
 from medperf.exceptions import ExecutionError, InvalidArgumentError
 import pytest
 
 from medperf.tests.mocks.dataset import TestDataset
 from medperf.commands.dataset.import_dataset import ImportDataset
+from medperf.utils import get_folders_hash
 import yaml
 
 PATCH_IMPORT = "medperf.commands.dataset.import_dataset.{}"
@@ -271,3 +273,134 @@ def test_import_fails_if_raw_data_not_found_in_archive(mocker, fs, import_datase
     # Act & Assert
     with pytest.raises(ExecutionError, match="No raw data in archive"):
         import_dataset.validate()
+
+
+def _extracted_archive(fs, import_dataset, archive_config, folders=()):
+    """Create an extracted archive of dataset 1 with the given config keys and folders."""
+    import_dataset.dataset_id = 1
+    import_dataset.tarfiles = "/extracted"
+    fs.create_file("/extracted/1/data/file", contents="prepared")
+    for folder in folders:
+        fs.create_file(os.path.join("/extracted", folder, "file"), contents=folder)
+    contents = yaml.dump({"dataset": 1, "server": config.server, **archive_config})
+    fs.create_file(
+        os.path.join("/extracted", config.archive_config_filename), contents=contents
+    )
+
+
+@pytest.mark.parametrize("folder_name", ["/home/user/documents", "../documents", "a/b", ".."])
+def test_import_fails_if_archive_config_raw_folder_is_not_a_folder_name(
+    fs, import_dataset, folder_name
+):
+
+    # Arrange
+    import_dataset.dataset.state = "DEVELOPMENT"
+    _extracted_archive(
+        fs, import_dataset, {"raw_data": folder_name, "raw_labels": "rawlabels"}, ["rawlabels"]
+    )
+
+    # Act & Assert
+    with pytest.raises(InvalidArgumentError, match="is not a folder name"):
+        import_dataset.validate()
+
+
+def test_import_fails_if_archive_config_raw_folder_links_outside_archive(
+    fs, import_dataset
+):
+
+    # Arrange
+    import_dataset.dataset.state = "DEVELOPMENT"
+    _extracted_archive(
+        fs, import_dataset, {"raw_data": "rawdata", "raw_labels": "rawdata"}
+    )
+    os.makedirs("/home/user/documents")
+    fs.create_symlink("/extracted/rawdata", "/home/user/documents")
+
+    # Act & Assert
+    with pytest.raises(InvalidArgumentError, match="is outside the archive"):
+        import_dataset.validate()
+
+
+def test_import_fails_if_operational_prepared_data_does_not_match_hash(
+    fs, import_dataset
+):
+
+    # Arrange
+    import_dataset.dataset.state = "OPERATION"
+    import_dataset.dataset.generated_uid = "hash_of_another_dataset"
+    _extracted_archive(fs, import_dataset, {})
+
+    # Act & Assert
+    with pytest.raises(ExecutionError, match="doesn't match the registered dataset"):
+        import_dataset.validate()
+
+
+def test_import_accepts_operational_prepared_data_matching_hash(fs, import_dataset):
+
+    # Arrange
+    import_dataset.dataset.state = "OPERATION"
+    _extracted_archive(fs, import_dataset, {})
+    import_dataset.dataset.generated_uid = get_folders_hash(
+        ["/extracted/1/data", "/extracted/1/labels"]
+    )
+
+    # Act
+    import_dataset.validate()
+
+    # Assert
+    assert import_dataset.archive_prepared_dataset_path == "/extracted/1"
+
+
+def test_import_restores_local_dataset_if_moving_prepared_data_fails(
+    mocker, fs, import_dataset
+):
+
+    # Arrange
+    import_dataset.dataset.state = "DEVELOPMENT"
+    import_dataset.raw_data_path = "/new_raw"
+    _extracted_archive(
+        fs,
+        import_dataset,
+        {"raw_data": "rawdata", "raw_labels": "rawlabels"},
+        ["rawdata", "rawlabels"],
+    )
+    import_dataset.validate()
+    local_file = os.path.join(import_dataset.dataset.path, "registration-info.yaml")
+    fs.create_file(local_file)
+
+    real_move = shutil.move
+
+    def failing_move(src, dest):
+        if src == import_dataset.archive_prepared_dataset_path:
+            raise OSError("No space left on device")
+        real_move(src, dest)
+
+    mocker.patch(PATCH_IMPORT.format("move_folder"), side_effect=failing_move)
+
+    # Act
+    with pytest.raises(OSError):
+        import_dataset.process_tarfiles()
+
+    # Assert
+    assert os.path.exists(local_file)
+    assert not os.path.exists("/new_raw/rawdata")
+    assert not os.path.exists("/new_raw/rawlabels")
+
+
+def test_import_removes_extracted_files_if_it_fails(mocker, fs, import_dataset):
+
+    # Arrange
+    def fake_untar(self):
+        self.extracted_path = "/extracted"
+        fs.create_file("/extracted/1/data/file")
+
+    mocker.patch.object(ImportDataset, "validate_input")
+    mocker.patch.object(ImportDataset, "untar_files", autospec=True, side_effect=fake_untar)
+    mocker.patch.object(ImportDataset, "validate", side_effect=ExecutionError("invalid"))
+
+    # Act
+    with pytest.raises(ExecutionError):
+        ImportDataset.run("1", "/archive.gz", None)
+
+    # Assert
+    assert not os.path.exists("/extracted")
