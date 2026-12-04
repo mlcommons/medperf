@@ -35,6 +35,7 @@ class EvaluationExperimentExecution:
             execution.prepare()
         execution.validate()
         with execution.ui.interactive():
+            execution.download_evaluator()
             execution.download_data()
         execution.create_result()
         with execution.ui.interactive():
@@ -63,9 +64,6 @@ class EvaluationExperimentExecution:
         self.dataset = Dataset.get(self.data_uid)
         self.model = Model.get(self.model_uid)
         self.evaluator = Cube.get(self.evaluator_uid)
-        self.ui.text = f"Retrieving Metrics container '{self.evaluator.name}'"
-        self.evaluator.download_run_files()
-        self.ui.print(f"> Metrics Container '{self.evaluator.name}' download complete")
 
     def validate(self):
         user_id = get_medperf_user_data()["id"]
@@ -87,6 +85,11 @@ class EvaluationExperimentExecution:
                 "Models that require confidential computing are not supported"
                 " in evaluation experiments yet."
             )
+
+    def download_evaluator(self):
+        self.ui.text = f"Retrieving Metrics container '{self.evaluator.name}'"
+        self.evaluator.download_run_files()
+        self.ui.print(f"> Metrics Container '{self.evaluator.name}' download complete")
 
     def download_data(self):
         self.ui.text = f"Downloading public dataset '{self.dataset.name}'"

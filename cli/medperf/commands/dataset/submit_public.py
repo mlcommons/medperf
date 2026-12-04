@@ -48,10 +48,12 @@ class PublicDataCreation:
             public_data_folder, tarball_hash = resources.get_public_dataset(self.url)
         except InvalidEntityError as e:
             raise InvalidEntityError(f"Public dataset {self.url}: {e}")
-        data_path, labels_path = Dataset.read_public_data_paths(public_data_folder)
-        self.tarball_hash = tarball_hash
-        self.generated_uid = get_folders_hash([data_path, labels_path])
-        remove_path(public_data_folder)
+        try:
+            data_path, labels_path = Dataset.read_public_data_paths(public_data_folder)
+            self.tarball_hash = tarball_hash
+            self.generated_uid = get_folders_hash([data_path, labels_path])
+        finally:
+            remove_path(public_data_folder)
 
     def create_dataset_object(self):
         self.dataset = Dataset(

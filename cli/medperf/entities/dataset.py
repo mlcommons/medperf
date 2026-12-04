@@ -184,9 +184,33 @@ class Dataset(Entity):
             )
         with open(paths_file, "r") as f:
             paths = yaml.safe_load(f)
+        if (
+            not isinstance(paths, dict)
+            or not isinstance(paths.get("data_path"), str)
+            or not isinstance(paths.get("labels_path"), str)
+        ):
+            raise InvalidEntityError(
+                f"The public dataset {config.demo_dset_paths_file} file must"
+                " specify the data_path and labels_path"
+            )
 
-        data_path = os.path.join(public_data_folder, paths["data_path"])
-        labels_path = os.path.join(public_data_folder, paths["labels_path"])
+        # The paths come from the tarball: they must stay inside it, since
+        # the data and labels are moved to the dataset folder afterwards.
+        root = os.path.realpath(public_data_folder)
+        data_path = os.path.realpath(os.path.join(root, paths["data_path"]))
+        labels_path = os.path.realpath(os.path.join(root, paths["labels_path"]))
+        for path in [data_path, labels_path]:
+            if os.path.commonpath([root, path]) != root or path == root:
+                raise InvalidEntityError(
+                    "The data and labels paths specified in the public dataset"
+                    f" {config.demo_dset_paths_file} file must be folders"
+                    " inside the tarball"
+                )
+        if os.path.commonpath([data_path, labels_path]) in [data_path, labels_path]:
+            raise InvalidEntityError(
+                "The data and labels paths specified in the public dataset"
+                f" {config.demo_dset_paths_file} file must be separate folders"
+            )
         if not os.path.isdir(data_path) or not os.path.isdir(labels_path):
             raise InvalidEntityError(
                 "The data or labels path specified in the public dataset"
@@ -208,12 +232,14 @@ class Dataset(Entity):
             )
         except InvalidEntityError as e:
             raise InvalidEntityError(f"Public dataset {self.tarball_url}: {e}")
-        data_path, labels_path = self.read_public_data_paths(public_data_folder)
-        remove_path(self.data_path)
-        remove_path(self.labels_path)
-        shutil.move(data_path, self.data_path)
-        shutil.move(labels_path, self.labels_path)
-        remove_path(public_data_folder)
+        try:
+            data_path, labels_path = self.read_public_data_paths(public_data_folder)
+            remove_path(self.data_path)
+            remove_path(self.labels_path)
+            shutil.move(data_path, self.data_path)
+            shutil.move(labels_path, self.labels_path)
+        finally:
+            remove_path(public_data_folder)
 
         if not self.check_hash():
             remove_path(self.data_path)

@@ -202,5 +202,7 @@ def get_public_dataset(url: str, expected_hash: str = None) -> str:
     tmp_output_folder = generate_tmp_path()
     output_tarball_path = os.path.join(tmp_output_folder, config.tarball_filename)
     hash_value = download_resource(url, output_tarball_path, expected_hash)
-    untar(output_tarball_path)
+    # Anyone can register a public dataset: refuse archive members that
+    # would be written outside of the extraction folder
+    untar(output_tarball_path, safe=True)
     return tmp_output_folder, hash_value

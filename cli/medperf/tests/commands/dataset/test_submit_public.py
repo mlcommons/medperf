@@ -77,6 +77,38 @@ def test_calculate_hashes_fails_without_paths_file(mocker, creation, fs):
         creation.calculate_hashes()
 
 
+@pytest.mark.parametrize(
+    "paths_contents",
+    [
+        "data_path: data\n",
+        "- data\n- labels\n",
+        "data_path: ../outside\nlabels_path: labels\n",
+        "data_path: /tmp/outside\nlabels_path: labels\n",
+        "data_path: .\nlabels_path: labels\n",
+        "data_path: data\nlabels_path: data\n",
+        "data_path: data\nlabels_path: data/labels\n",
+    ],
+)
+def test_calculate_hashes_fails_for_invalid_paths_and_deletes_data(
+    mocker, creation, fs, paths_contents
+):
+    # Arrange
+    create_public_folder(fs, paths_file=False)
+    fs.create_dir(os.path.join(PUBLIC_FOLDER, "data", "labels"))
+    fs.create_dir("/tmp/outside")
+    fs.create_file(os.path.join(PUBLIC_FOLDER, "paths.yaml"), contents=paths_contents)
+    mocker.patch(
+        PATCH_SUBMIT.format("resources.get_public_dataset"),
+        return_value=(PUBLIC_FOLDER, TARBALL_HASH),
+    )
+
+    # Act & Assert
+    with pytest.raises(InvalidEntityError):
+        creation.calculate_hashes()
+    assert not os.path.exists(PUBLIC_FOLDER)
+    assert os.path.exists("/tmp/outside")
+
+
 def test_create_dataset_object_creates_operational_public_dataset(creation):
     # Arrange
     creation.tarball_hash = TARBALL_HASH
