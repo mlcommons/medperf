@@ -1,0 +1,45 @@
+{# Evaluation experiments listing page. #}
+{% extends "base.html" %}
+{% import 'macros/evaluation_macros.html' as evaluation_macros %}
+
+{% block title %}Evaluations{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-10 sm:py-12">
+    <div class="mb-6">
+        <div class="flex items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-5xl font-bold text-ink mb-3" data-testid="page-header">Evaluations</h1>
+                <p class="text-secondary text-lg">Evaluate models on public datasets</p>
+            </div>
+            <a class="btn btn-cta shadow-lg hover:shadow-xl" href="/evaluations/register/ui" data-testid="reg-eval-btn">
+                <i class="fas fa-plus mr-2"></i>Register Evaluation
+            </a>
+        </div>
+    </div>
+
+    {% set entity_name = "evaluations" %}
+    {% set empty_msg_testid = "no-evals-msg" %}
+    {% set has_items = experiments %}
+    {% include "partials/listing_controls.html" %}
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="cards-container">
+        {% if experiments %}
+        {% for experiment in experiments %}
+        {{ evaluation_macros.evaluation_card(experiment) }}
+        {% endfor %}
+        {% else %}
+        {% include "partials/listing_no_results.html" %}
+        {% endif %}
+    </div>
+
+    {% set has_items = experiments %}
+    {% set pagination_label = "Evaluations pagination" %}
+    {% include "partials/listing_pagination.html" %}
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+{% set listing_ui_path = "/evaluations/ui" %}
+{% include "partials/listing_page_js.html" %}
+{% endblock %}

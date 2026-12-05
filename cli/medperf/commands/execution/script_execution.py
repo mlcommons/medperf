@@ -72,9 +72,7 @@ class ScriptExecution:
     def __setup_results_path(self):
         if self.execution is not None and self.execution.id is not None:
             timestamp = str(time()).replace(".", "_")
-            results_path = os.path.join(
-                config.script_result_folder, str(self.execution.id), timestamp
-            )
+            results_path = os.path.join(self.execution.script_results_path, timestamp)
         else:
             # for compatibility test execution flows
             model_uid = self.model.local_id
@@ -143,7 +141,7 @@ class ScriptExecution:
         execution_id = self.execution.id
         body = {"script_report": {"execution_status": status}}
         try:
-            config.comms.update_execution(execution_id, body)
+            self.execution.get_comms_updater()(execution_id, body)
         except CommunicationError as e:
             logging.error(str(e))
             return

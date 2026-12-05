@@ -112,7 +112,10 @@ class DatasetSchema(MedperfSchema):
     location: Optional[str] = Field(None, max_length=128)
     input_data_hash: str
     generated_uid: str
-    data_preparation_mlcube: int
+    data_preparation_mlcube: Optional[int]
+    is_public: bool = False
+    tarball_url: Optional[str] = ""
+    tarball_hash: Optional[str] = ""
     split_seed: Optional[int]
     generated_metadata: dict
     user_metadata: dict = {}
@@ -124,6 +127,12 @@ class EncryptedKeySchema(MedperfSchema):
     encrypted_key_base64: str
     container: int
     certificate: int
+
+
+class EvaluationExperimentSchema(MedperfSchema):
+    description: Optional[str] = Field(None, max_length=256)
+    metadata: dict = {}
+    user_metadata: dict = {}
 
 
 class TrainingEventSchema(MedperfSchema):
@@ -140,6 +149,20 @@ class ExecutionSchema(MedperfSchema):
     benchmark: int
     model: int
     dataset: int
+    results: dict = {}
+    metadata: dict = {}
+    user_metadata: dict = {}
+    model_report: dict = {}
+    evaluation_report: dict = {}
+    finalized: bool = False
+    finalized_at: Optional[datetime]
+
+
+class ExperimentResultSchema(MedperfSchema):
+    evaluation_experiment: int
+    model: int
+    dataset: int
+    data_evaluator_mlcube: int
     results: dict = {}
     metadata: dict = {}
     user_metadata: dict = {}

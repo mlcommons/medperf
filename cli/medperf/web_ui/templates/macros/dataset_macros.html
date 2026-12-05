@@ -11,7 +11,12 @@
             </div>
             <p class="text-sm text-muted-fg" data-testid="dset-id">ID: {{ dataset.id }}</p>
         </div>
+        <div class="flex flex-col items-end gap-2 flex-shrink-0">
         <span class="px-4 py-1 rounded-full text-xs font-bold border-2 flex-shrink-0 {% if dataset.state == 'OPERATION' %}bg-success-muted text-brand-accent border-success{% else %}bg-warning-muted text-warning-fg border border-warning{% endif %}" data-testid="dset-state">{% if dataset.state == 'OPERATION' %}OPERATIONAL{% else %}{{ dataset.state }}{% endif %}</span>
+        {% if dataset.is_public %}
+        <span class="px-4 py-1 rounded-full text-xs font-bold border-2 bg-info-muted text-info-fg border-info" data-testid="dset-public">PUBLIC</span>
+        {% endif %}
+        </div>
     </div>
     <p class="text-secondary mb-3 line-clamp-2 flex-1" data-testid="dset-description"><strong>Description:</strong> {{ dataset.description }}</p>
     <p class="text-xs text-muted-fg mb-3" data-testid="dset-location">Location: {{ dataset.location }}</p>

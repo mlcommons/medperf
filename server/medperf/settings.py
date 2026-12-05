@@ -113,6 +113,7 @@ INSTALLED_APPS = [
     "aggregator_association",
     "ca_association",
     "trainingevent",
+    "evaluation_experiment",
     "rest_framework",
     "rest_framework.authtoken",
     "drf_spectacular",

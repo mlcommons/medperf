@@ -1,8 +1,10 @@
 import os
+import shutil
 from medperf.commands.association.utils import get_user_associations
 import yaml
 from typing import List
 
+from medperf.comms.entity_resources import resources
 from medperf.utils import get_folders_hash, remove_path
 from medperf.entities.interface import Entity
 from medperf.entities.schemas import DatasetSchema
@@ -58,6 +60,9 @@ class Dataset(Entity):
         self.input_data_hash = self._model.input_data_hash
         self.generated_uid = self._model.generated_uid
         self.data_preparation_mlcube = self._model.data_preparation_mlcube
+        self.is_public = self._model.is_public
+        self.tarball_url = self._model.tarball_url
+        self.tarball_hash = self._model.tarball_hash
         self.split_seed = self._model.split_seed
         self.generated_metadata = self._model.generated_metadata
         self.user_metadata = self._model.user_metadata
@@ -158,6 +163,92 @@ class Dataset(Entity):
         logging.debug(f"Prepared dataset calculated hash: {calculated_hash}")
         return calculated_hash
 
+    @staticmethod
+    def read_public_data_paths(public_data_folder: str):
+        """Reads the paths of the data and labels inside an extracted
+        public dataset tarball. Public datasets, like demo datasets, contain
+        a file which specifies where the data and labels are.
+
+        Args:
+            public_data_folder (str): Location of the extracted tarball
+
+        Returns:
+            data_path (str): Location of the data
+            labels_path (str): Location of the labels
+        """
+        paths_file = os.path.join(public_data_folder, config.demo_dset_paths_file)
+        if not os.path.exists(paths_file):
+            raise InvalidEntityError(
+                f"The public dataset tarball must contain a {config.demo_dset_paths_file}"
+                " file specifying the data_path and labels_path"
+            )
+        with open(paths_file, "r") as f:
+            paths = yaml.safe_load(f)
+        if (
+            not isinstance(paths, dict)
+            or not isinstance(paths.get("data_path"), str)
+            or not isinstance(paths.get("labels_path"), str)
+        ):
+            raise InvalidEntityError(
+                f"The public dataset {config.demo_dset_paths_file} file must"
+                " specify the data_path and labels_path"
+            )
+
+        # The paths come from the tarball: they must stay inside it, since
+        # the data and labels are moved to the dataset folder afterwards.
+        root = os.path.realpath(public_data_folder)
+        data_path = os.path.realpath(os.path.join(root, paths["data_path"]))
+        labels_path = os.path.realpath(os.path.join(root, paths["labels_path"]))
+        for path in [data_path, labels_path]:
+            if os.path.commonpath([root, path]) != root or path == root:
+                raise InvalidEntityError(
+                    "The data and labels paths specified in the public dataset"
+                    f" {config.demo_dset_paths_file} file must be folders"
+                    " inside the tarball"
+                )
+        if os.path.commonpath([data_path, labels_path]) in [data_path, labels_path]:
+            raise InvalidEntityError(
+                "The data and labels paths specified in the public dataset"
+                f" {config.demo_dset_paths_file} file must be separate folders"
+            )
+        if not os.path.isdir(data_path) or not os.path.isdir(labels_path):
+            raise InvalidEntityError(
+                "The data or labels path specified in the public dataset"
+                f" {config.demo_dset_paths_file} file doesn't exist"
+            )
+        return data_path, labels_path
+
+    def download_public_data(self):
+        """Downloads the data of a public dataset to the dataset folder,
+        if it's not already downloaded."""
+        if not self.is_public:
+            raise InvalidEntityError("Only public datasets can be downloaded.")
+        if self.is_ready():
+            return
+
+        try:
+            public_data_folder, _ = resources.get_public_dataset(
+                self.tarball_url, self.tarball_hash
+            )
+        except InvalidEntityError as e:
+            raise InvalidEntityError(f"Public dataset {self.tarball_url}: {e}")
+        try:
+            data_path, labels_path = self.read_public_data_paths(public_data_folder)
+            remove_path(self.data_path)
+            remove_path(self.labels_path)
+            shutil.move(data_path, self.data_path)
+            shutil.move(labels_path, self.labels_path)
+        finally:
+            remove_path(public_data_folder)
+
+        if not self.check_hash():
+            remove_path(self.data_path)
+            remove_path(self.labels_path)
+            raise InvalidEntityError(
+                "The downloaded public dataset doesn't match the registered hash."
+            )
+        self.mark_as_ready()
+
     def check_hash(self):
         if not self.is_operational():
             raise InvalidEntityError("Dataset is not operational. Cannot check hash.")
@@ -232,6 +323,8 @@ class Dataset(Entity):
             "Name": self.name,
             "Description": self.description,
             "Location": self.location,
+            "Public": self.is_public,
+            "Tarball URL": self.tarball_url,
             "Data Preparation Container UID": self.data_preparation_mlcube,
             "Generated Hash": self.generated_uid,
             "State": self.state,

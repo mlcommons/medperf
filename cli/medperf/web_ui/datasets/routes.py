@@ -13,6 +13,7 @@ from medperf.commands.dataset.import_dataset import ImportDataset
 from medperf.commands.dataset.prepare import DataPreparation
 from medperf.commands.dataset.set_operational import DatasetSetOperational
 from medperf.commands.dataset.submit import DataCreation
+from medperf.commands.dataset.submit_public import PublicDataCreation
 from medperf.commands.execution.create import BenchmarkExecution
 from medperf.commands.execution.submit import ResultSubmission
 from medperf.commands.execution.utils import filter_latest_executions
@@ -81,7 +82,11 @@ def _dataset_page_context(dataset: Dataset) -> dict:
     dataset_is_operational = dataset.is_operational()
     return {
         "dataset": dataset,
-        "prep_cube": Cube.get(cube_uid=dataset.data_preparation_mlcube),
+        "prep_cube": (
+            Cube.get(cube_uid=dataset.data_preparation_mlcube)
+            if dataset.data_preparation_mlcube
+            else None
+        ),
         "dataset_is_prepared": dataset.is_ready() or dataset_is_operational,
         "dataset_is_operational": dataset_is_operational,
         "report_exists": os.path.exists(dataset.report_path),
@@ -291,6 +296,50 @@ def register_dataset(
             f"/datasets/ui/display/{entity_id}"
             if entity_id
             else "/datasets/register/ui"
+        ),
+    )
+    return task.response
+
+
+@router.get("/register_public/ui", response_class=HTMLResponse)
+def create_public_dataset_ui(
+    request: Request,
+    current_user: bool = Depends(check_user_ui),
+):
+    return templates.TemplateResponse(
+        "dataset/register_public_dataset.html",
+        {"request": request},
+    )
+
+
+@router.post("/register_public", response_class=JSONResponse)
+def register_public_dataset(
+    request: Request,
+    url: str = Form(...),
+    name: str = Form(...),
+    description: str = Form(...),
+    location: str = Form(...),
+    current_user: bool = Depends(check_user_api),
+):
+    entity_id = None
+    with UITask(
+        request, "register_public_dataset", response={"entity_id": None}
+    ) as task:
+        entity_id = PublicDataCreation.run(
+            url,
+            name,
+            description=description,
+            location=location,
+            approved=False,
+        )
+        task.response["entity_id"] = entity_id
+    task.notify(
+        success_message="Public dataset successfully registered",
+        failure_message="Failed to register public dataset",
+        url=(
+            f"/datasets/ui/display/{entity_id}"
+            if entity_id
+            else "/datasets/register_public/ui"
         ),
     )
     return task.response

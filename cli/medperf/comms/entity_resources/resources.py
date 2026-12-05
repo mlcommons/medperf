@@ -185,3 +185,24 @@ def get_benchmark_demo_dataset(url: str, expected_hash: str = None) -> str:
         remove_path(demo_dataset_folder)
     os.rename(tmp_output_folder, demo_dataset_folder)
     return demo_dataset_folder, hash_value
+
+
+def get_public_dataset(url: str, expected_hash: str = None) -> str:
+    """Downloads and extracts a public dataset in the temporary storage.
+    If the hash is provided, the file's integrity will be checked upon download.
+
+    Args:
+        url (str): URL where the compressed public dataset file can be downloaded.
+        expected_hash (str, optional): expected hash of the downloaded file
+
+    Returns:
+        output_path (str): location where the uncompressed public dataset is stored.
+        hash_value (str): The hash of the downloaded tarball file
+    """
+    tmp_output_folder = generate_tmp_path()
+    output_tarball_path = os.path.join(tmp_output_folder, config.tarball_filename)
+    hash_value = download_resource(url, output_tarball_path, expected_hash)
+    # Anyone can register a public dataset: refuse archive members that
+    # would be written outside of the extraction folder
+    untar(output_tarball_path, safe=True)
+    return tmp_output_folder, hash_value

@@ -1,0 +1,65 @@
+{# Public dataset registration form. #}
+{% extends "base.html" %}
+
+{% block title %}Register Public Dataset{% endblock %}
+
+{% block content %}
+{% set public_dataset_register_running = (task_running and request.app.state.task.name == "register_public_dataset") %}
+{% if public_dataset_register_running %}
+{% set form_data = request.app.state.task.formData %}
+{% endif %}
+<div class="container mx-auto px-4 py-8 max-w-3xl">
+    <h1 class="text-3xl font-bold text-ink text-center mb-8">Register a New Public Dataset</h1>
+
+    <form id="register-public-dataset-form" class="space-y-6" action="/datasets/register_public" method="post" data-panel-title="Registering public dataset" data-confirm-message="register this public dataset?">
+        <div>
+            <label for="url" class="block text-secondary font-semibold mb-2">Dataset Tarball URL</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                <input type="text" name="url" id="url" class="flex-1 min-w-0 px-4 py-3 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent" placeholder="{{ help_texts.WebUIPlaceholders.dataset_public_url }}" {% if task_running %}disabled{% endif %} {% if public_dataset_register_running %}value="{{ form_data.get('url', '') }}"{% endif %} maxlength="256">
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.Dataset.public_url }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div>
+            <label for="name" class="block text-secondary font-semibold mb-2">Dataset Name</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                <input type="text" name="name" id="name" class="flex-1 min-w-0 px-4 py-3 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent" placeholder="{{ help_texts.WebUIPlaceholders.dataset_name }}" {% if task_running %}disabled{% endif %} {% if public_dataset_register_running %}value="{{ form_data.get('name', '') }}"{% endif %} maxlength="128">
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.Dataset.name }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div>
+            <label for="description" class="block text-secondary font-semibold mb-2">Description</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                <textarea name="description" id="description" class="flex-1 min-w-0 px-4 py-3 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent" placeholder="{{ help_texts.WebUIPlaceholders.dataset_description }}" {% if task_running %}disabled{% endif %} maxlength="256">{% if public_dataset_register_running %}{{ form_data.get('description', '') }}{% endif %}</textarea>
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.Dataset.description }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div>
+            <label for="location" class="block text-secondary font-semibold mb-2">Location</label>
+            <div class="flex flex-wrap items-stretch gap-2">
+                <input type="text" name="location" id="location" class="flex-1 min-w-0 px-4 py-3 rounded-xl border-2 border-border-strong dark:border-border dark:bg-card-muted dark:text-ink focus:outline-none focus:border-brand-accent" placeholder="{{ help_texts.WebUIPlaceholders.dataset_location }}" {% if task_running %}disabled{% endif %} {% if public_dataset_register_running %}value="{{ form_data.get('location', '') }}"{% endif %} maxlength="128">
+                <span class="inline-flex items-center px-3 tooltip-icon text-brand-accent" title="{{ help_texts.Dataset.location }}"><i class="fas fa-info-circle text-lg"></i></span>
+            </div>
+        </div>
+        <div class="text-center pt-4">
+            <button id="register-public-dataset-btn" type="submit" class="btn btn-primary disabled:opacity-50 cursor-pointer" disabled>Register Public Dataset</button>
+        </div>
+    </form>
+
+    {% include "partials/panel_container.html" %}
+    {% include "partials/text_content_container.html" %}
+    {% include "partials/yaml_container.html" %}
+    {% include "partials/prompt_container.html" %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='js/event_handler.js') }}"></script>
+<script src="{{ url_for('static', path='js/datasets/public_dataset_register.js') }}"></script>
+{% if public_dataset_register_running %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        resumeRunningTask("#register-public-dataset-form");
+    });
+</script>
+{% endif %}
+{% endblock %}

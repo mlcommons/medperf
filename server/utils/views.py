@@ -25,6 +25,11 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from training.models import TrainingExperiment
 from training.serializers import ReadTrainingExperimentSerializer
+from evaluation_experiment.models import EvaluationExperiment, ExperimentResult
+from evaluation_experiment.serializers import (
+    EvaluationExperimentSerializer,
+    ExperimentResultSerializer,
+)
 from aggregator.models import Aggregator
 from aggregator.serializers import AggregatorSerializer
 from traindataset_association.models import ExperimentDataset
@@ -94,6 +99,55 @@ class TrainingExperimentList(SearchableOrderingListMixin, GenericAPIView):
         training_exps = self.filter_queryset(training_exps)
         training_exps = self.paginate_queryset(training_exps)
         serializer = ReadTrainingExperimentSerializer(training_exps, many=True)
+        return self.get_paginated_response(serializer.data)
+
+
+class EvaluationExperimentList(SearchableOrderingListMixin, GenericAPIView):
+    serializer_class = EvaluationExperimentSerializer
+    queryset = ""
+
+    def get_object(self, pk):
+        try:
+            return EvaluationExperiment.objects.filter(owner__id=pk)
+        except EvaluationExperiment.DoesNotExist:
+            raise Http404
+
+    def get(self, request, format=None):
+        """
+        Retrieve all evaluation experiments owned by the current user
+        """
+        experiments = self.get_object(request.user.id)
+        experiments = self.filter_queryset(experiments)
+        experiments = self.paginate_queryset(experiments)
+        serializer = EvaluationExperimentSerializer(experiments, many=True)
+        return self.get_paginated_response(serializer.data)
+
+
+class ExperimentResultList(GenericAPIView):
+    serializer_class = ExperimentResultSerializer
+    queryset = ""
+    filterset_fields = (
+        "evaluation_experiment",
+        "dataset",
+        "model",
+        "data_evaluator_mlcube",
+        "is_valid",
+    )
+
+    def get_object(self, pk):
+        try:
+            return ExperimentResult.objects.filter(owner__id=pk)
+        except ExperimentResult.DoesNotExist:
+            raise Http404
+
+    def get(self, request, format=None):
+        """
+        Retrieve all evaluation experiments results of the current user
+        """
+        results = self.get_object(request.user.id)
+        results = self.filter_queryset(results)
+        results = self.paginate_queryset(results)
+        serializer = ExperimentResultSerializer(results, many=True)
         return self.get_paginated_response(serializer.data)
 
 
