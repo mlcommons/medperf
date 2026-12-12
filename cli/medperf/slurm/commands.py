@@ -223,7 +223,11 @@ def query_squeue(job: JobRef) -> JobStatus:
         "--states=all",
         "--format=%T|%r|%N",
     ]
-    result = _run(args)
+    try:
+        result = _run(args)
+    except SlurmCommandError as e:
+        # A busy controller can make squeue hang; the caller retries.
+        return JobStatus(state=None, source="squeue", error=str(e))
     if result.returncode != 0:
         if "invalid job id" in result.stderr.lower():
             # Finished jobs are dropped from squeue after a while (MinJobAge)
@@ -246,7 +250,10 @@ def query_sacct(job: JobRef) -> JobStatus:
         f"--jobs={job.job_id}",
         "--format=JobID,State,ExitCode,NodeList",
     ]
-    result = _run(args)
+    try:
+        result = _run(args)
+    except SlurmCommandError as e:
+        return JobStatus(state=None, source="sacct", error=str(e))
     if result.returncode != 0:
         return JobStatus(
             state=None, source="sacct", error=result.stderr.strip() or "sacct failed"
