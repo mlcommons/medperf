@@ -257,6 +257,21 @@ def test_query_squeue_reports_controller_errors(mocker):
     assert "Socket timed out" in status.error
 
 
+def test_query_squeue_reports_unresponsive_controller_as_unknown(mocker):
+    # Arrange
+    mocker.patch(
+        PATCH_COMMANDS.format("subprocess.run"),
+        side_effect=subprocess.TimeoutExpired("squeue", 60),
+    )
+
+    # Act
+    status = commands.query_squeue(JobRef("1"))
+
+    # Assert
+    assert not status.is_known
+    assert "did not respond" in status.error
+
+
 def test_query_squeue_passes_cluster_and_job(mocker):
     # Arrange
     spy = mocker.patch(
@@ -290,6 +305,22 @@ def test_query_sacct_reports_disabled_accounting(mocker):
     # Assert
     assert not status.is_known
     assert "disabled" in status.error
+
+
+def test_query_sacct_reports_unresponsive_command_as_unknown(mocker):
+    # Arrange
+    mocker.patch(PATCH_COMMANDS.format("shutil.which"), return_value="/usr/bin/sacct")
+    mocker.patch(
+        PATCH_COMMANDS.format("subprocess.run"),
+        side_effect=subprocess.TimeoutExpired("sacct", 60),
+    )
+
+    # Act
+    status = commands.query_sacct(JobRef("1"))
+
+    # Assert
+    assert not status.is_known
+    assert "did not respond" in status.error
 
 
 def test_query_sacct_without_sacct_installed(mocker):
