@@ -26,6 +26,10 @@ TERMINAL_STATES = {
 
 SUCCESS_STATE = "COMPLETED"
 
+# Seconds before sbatch is abandoned. Longer than for status checks: killing sbatch
+# while the controller is slow can leave a submitted job that MedPerf does not know.
+SUBMIT_TIMEOUT = 600
+
 # The container's environment is written into job.sh. Leftover container variables in
 # medperf's own environment (e.g. from an earlier task) must not reach the job through
 # sbatch's default --export=ALL.
@@ -156,7 +160,14 @@ def submission_env() -> Dict[str, str]:
 
 def submit(script_path: str, extra_args: List[str] = None) -> JobRef:
     args = ["sbatch", "--parsable", *(extra_args or []), script_path]
-    result = _run(args, env=submission_env())
+    try:
+        # sbatch retries on its own while the controller is busy, so give it time.
+        result = _run(args, timeout=SUBMIT_TIMEOUT, env=submission_env())
+    except SlurmCommandError as e:
+        raise SlurmCommandError(
+            f"{e} The job may still have been submitted: check with 'squeue --me' "
+            "and cancel it with 'scancel <job id>' if it is there."
+        )
     if result.returncode != 0:
         # sbatch explains rejections (invalid account, partition, time limit...)
         # on stderr; pass that message on to the user verbatim.
