@@ -3,6 +3,7 @@ import subprocess
 
 import pytest
 
+from medperf import config
 from medperf.exceptions import SlurmCommandError, SlurmCommandNotFound
 from medperf.slurm import commands
 from medperf.slurm.commands import JobRef, JobStatus
@@ -180,6 +181,30 @@ def test_submit_returns_job_ref(mocker):
         "--qos=normal",
         "/jobs/job.sh",
     ]
+
+
+def test_submit_gives_sbatch_longer_than_status_checks(mocker):
+    # Arrange
+    run = mocker.patch(PATCH_COMMANDS.format("subprocess.run"), return_value=completed(stdout="1\n"))
+
+    # Act
+    commands.submit("/jobs/job.sh")
+
+    # Assert
+    assert run.call_args[1]["timeout"] == commands.SUBMIT_TIMEOUT
+    assert commands.SUBMIT_TIMEOUT > config.slurm_command_timeout
+
+
+def test_submit_timeout_warns_that_the_job_may_exist(mocker):
+    # Arrange
+    mocker.patch(
+        PATCH_COMMANDS.format("subprocess.run"),
+        side_effect=subprocess.TimeoutExpired("sbatch", 600),
+    )
+
+    # Act & Assert
+    with pytest.raises(SlurmCommandError, match="may still have been submitted"):
+        commands.submit("/jobs/job.sh")
 
 
 def test_submit_does_not_pass_leftover_container_env_to_sbatch(mocker, monkeypatch):
