@@ -250,6 +250,9 @@ class SlurmJob:
         key = (status.state, status.reason)
         if key == self._last_announced:
             return
+        if self._last_announced and status.state == self._last_announced[0] and not status.reason:
+            # Slurm clears a pending job's reason while the scheduler looks at it.
+            return
         self._last_announced = key
         logging.info(
             f"Slurm job {self.job}: state={status.state} reason={status.reason} "

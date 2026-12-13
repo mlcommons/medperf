@@ -168,6 +168,45 @@ def test_wait_follows_pending_running_completed(mocker, job, clock):
     assert job.started_at is not None
 
 
+class TextRecorder:
+    def __init__(self):
+        self.texts = []
+
+    @property
+    def text(self):
+        return self.texts[-1] if self.texts else ""
+
+    @text.setter
+    def text(self, value):
+        self.texts.append(value)
+
+
+def test_wait_does_not_repeat_pending_when_slurm_clears_the_reason(mocker, job, clock):
+    # Arrange: Slurm drops the reason while the scheduler evaluates the job
+    statuses(
+        mocker,
+        JobStatus("PENDING", reason="Priority"),
+        JobStatus("PENDING"),
+        JobStatus("PENDING", reason="Priority"),
+        JobStatus("PENDING"),
+        JobStatus("PENDING", reason="Resources"),
+        JobStatus("RUNNING", node="n1"),
+        JobStatus("COMPLETED", exit_code=0),
+    )
+    recorder = mocker.patch.object(config, "ui", TextRecorder())
+
+    # Act
+    job.wait()
+
+    # Assert
+    assert recorder.texts == [
+        "Slurm job 100 is pending (reason: Priority)",
+        "Slurm job 100 is pending (reason: Resources)",
+        "Slurm job 100 is running on n1",
+        "Slurm job 100: COMPLETED",
+    ]
+
+
 def test_wait_tolerates_accounting_delay_then_uses_exit_code_file(mocker, job, clock):
     # The job left squeue but sacct has no record yet; the exit code file appears.
     def query(_):
