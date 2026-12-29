@@ -107,6 +107,21 @@ class DataCreation:
                 "Must provide either a benchmark or a preparation container"
             )
 
+        # Validate metadata fields before network calls or dataset hashing.
+        Dataset(
+            name=self.name,
+            description=self.description,
+            location=self.location,
+            data_preparation_mlcube=self.prep_cube_uid,
+            input_data_hash="",
+            generated_uid="",
+            split_seed=0,
+            generated_metadata={},
+            state="DEVELOPMENT",
+            submitted_as_prepared=self.submit_as_prepared,
+            for_test=self.for_test,
+        )
+
     def validate_prep_cube(self):
         if self.prep_cube_uid is None:
             benchmark = Benchmark.get(self.benchmark_uid)
