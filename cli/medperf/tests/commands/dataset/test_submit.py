@@ -1,4 +1,4 @@
-from medperf.exceptions import InvalidArgumentError, CleanExit
+from medperf.exceptions import InvalidArgumentError, CleanExit, MedperfException
 import pytest
 from medperf.tests.mocks import TestCube
 from medperf.tests.mocks.benchmark import TestBenchmark
@@ -235,3 +235,42 @@ class TestWithApproval:
             spy.assert_not_called()
         else:
             spy.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"description": "a" * 257},
+        {"name": "a" * 129},
+        {"location": "a" * 129},
+    ],
+)
+def test_validate_fails_early_on_invalid_metadata(mocker, comms, ui, fs, kwargs):
+    fs.create_dir(DATA_PATH)
+    fs.create_dir(LABELS_PATH)
+    params = {
+        "benchmark_uid": None,
+        "prep_cube_uid": 1,
+        "data_path": DATA_PATH,
+        "labels_path": LABELS_PATH,
+        "metadata_path": None,
+        "name": NAME,
+        "description": DESCRIPTION,
+        "location": LOCATION,
+        "approved": False,
+        "submit_as_prepared": True,
+        "for_test": False,
+    }
+    params.update(kwargs)
+    hash_spy = mocker.patch(PATCH_DATAPREP.format("get_folders_hash"))
+    benchmark_spy = mocker.patch(PATCH_DATAPREP.format("Benchmark.get"))
+    cube_spy = mocker.patch(PATCH_DATAPREP.format("Cube.get"))
+    copy_spy = mocker.patch(PATCH_DATAPREP.format("shutil.copytree"))
+
+    with pytest.raises(MedperfException, match="Field Validation Error"):
+        DataCreation.run(**params)
+
+    hash_spy.assert_not_called()
+    benchmark_spy.assert_not_called()
+    cube_spy.assert_not_called()
+    copy_spy.assert_not_called()
